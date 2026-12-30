@@ -102,7 +102,7 @@ import {Icons} from "../icons";
 import {Loading} from "../loading";
 import {DatabaseIconWithBadge} from "../database-icon-with-badge";
 import {WhoDBChatIcon} from "../whodb-chat-icon";
-import {useProfileSwitch} from "@/hooks/use-profile-switch";
+import {useConnectionNavigation} from "@/hooks/use-connection-navigation";
 import {buildSourceSchemaQuery} from "@/utils/source-refs";
 
 function getProfileIcon(profile: LocalLoginProfile) {
@@ -262,9 +262,7 @@ export const Sidebar: FC = () => {
     // The mobile sheet always shows the expanded layout, whatever the persisted desktop collapse state is.
     const open = isMobile || desktopOpen;
     const isInitialMount = useRef(true);
-    const { switchProfile } = useProfileSwitch({
-        errorMessage: t('errorSigningIn'),
-    });
+    const { changeConnection: handleProfileChange, changeDatabase: handleDatabaseChange, changeSchema: handleSchemaChange, switchProfile } = useConnectionNavigation(t('errorSigningIn'));
     const { items: sourceTypeItems } = useSourceTypeItems();
     const [removeConnection] = useMutation(RemoveSourceConnectionDocument);
     const [setConnectionReadOnly] = useMutation(SetSourceConnectionReadOnlyDocument);
@@ -294,13 +292,6 @@ export const Sidebar: FC = () => {
         return profileOptions.find(opt => opt.value === current.Id);
     }, [current, profileOptions]);
 
-    const handleProfileChange = useCallback(async (value: string, database?: string) => {
-        const selectedProfile = profiles.find(profile => profile.Id === value);
-        if (!selectedProfile) return;
-
-        await switchProfile(selectedProfile, database);
-    }, [profiles, switchProfile]);
-
     // Database select logic
     const databaseOptions = useMemo(() => {
         const databases = (availableDatabases ?? prevDatabases)?.SourceFieldOptions;
@@ -310,17 +301,6 @@ export const Sidebar: FC = () => {
             label: db,
         }));
     }, [availableDatabases, prevDatabases]);
-    
-    const handleDatabaseChange = useCallback((value: string) => {
-        if (value === "") {
-            return;
-        }
-        if (!current?.Id) return;
-        if (pathname !== InternalRoutes.Graph.path && pathname !== InternalRoutes.Dashboard.StorageUnit.path) {
-            void navigate(InternalRoutes.Dashboard.StorageUnit.path);
-        }
-        void handleProfileChange(current.Id, value);
-    }, [current, handleProfileChange, navigate, pathname]);
 
     // Schema select logic
     const schemaOptions = useMemo(() => {
@@ -332,21 +312,6 @@ export const Sidebar: FC = () => {
             label: schemaName,
         }));
     }, [availableSchemaNames, prevSchemas]);
-
-    const handleSchemaChange = useCallback((value: string) => {
-        if (value === "") {
-            return;
-        }
-        if (pathname === InternalRoutes.Dashboard.StorageUnit.path) {
-            void navigate(InternalRoutes.Dashboard.StorageUnit.path, {
-                replace: true,
-                state: {},
-            });
-        } else if (pathname !== InternalRoutes.Graph.path) {
-            void navigate(InternalRoutes.Dashboard.StorageUnit.path);
-        }
-        dispatch(DatabaseActions.setSchema(value));
-    }, [dispatch, navigate, pathname]);
 
     // Sidebar routes
     const sidebarRoutes = useMemo(() => {
@@ -538,7 +503,8 @@ export const Sidebar: FC = () => {
     }, [databaseSchemaTerminology, t, usesDatabaseInsteadOfSchema]);
 
     useEffect(() => {
-        if (pathname.includes(InternalRoutes.Dashboard.ExploreStorageUnit.path) && open) {
+        // On a phone the sidebar starts closed, so toggling would open it over the data.
+        if (pathname.includes(InternalRoutes.Dashboard.ExploreStorageUnit.path) && desktopOpen && !isMobile) {
             toggleSidebar();
         }
     }, []);

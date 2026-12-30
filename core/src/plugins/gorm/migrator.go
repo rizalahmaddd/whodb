@@ -164,7 +164,7 @@ func (m *MigratorHelper) buildFullTypeName(col gorm.ColumnType) string {
 
 	// Only show length for types where users can specify it
 	if typesWithLength[baseName] {
-		if length, ok := col.Length(); ok && length > 0 {
+		if length, ok := boundedLength(col); ok {
 			return fmt.Sprintf("%s(%d)", baseName, length)
 		}
 	}
@@ -209,7 +209,7 @@ func (m *MigratorHelper) GetOrderedColumns(query *gorm.DB, schema, table string)
 
 		// Only extract length for types where it's user-specifiable
 		if typesWithLength[baseName] {
-			if length, ok := col.Length(); ok && length > 0 {
+			if length, ok := boundedLength(col); ok {
 				l := int(length)
 				column.Length = &l
 			}

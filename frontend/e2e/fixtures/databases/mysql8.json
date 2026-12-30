@@ -241,13 +241,13 @@
           "col_date": {
             "type": "DATE",
             "addValue": "2025-12-31",
-            "displayAddValue": "2025-12-31T00:00:00Z",
+            "displayAddValue": "2025-12-31",
             "deleteValue": "2025-11-15",
-            "displayDeleteValue": "2025-11-15T00:00:00Z",
-            "originalValue": "2025-01-01T00:00:00Z",
+            "displayDeleteValue": "2025-11-15",
+            "originalValue": "2025-01-01",
             "inputOriginalValue": "2025-01-01",
             "updateValue": "2025-06-15",
-            "displayUpdateValue": "2025-06-15T00:00:00Z"
+            "displayUpdateValue": "2025-06-15"
           },
           "col_datetime": {
             "type": "DATETIME",

@@ -97,6 +97,7 @@ import {useSourceContract} from "@/hooks/useSourceContract";
 import {sourceObjectSupportsAction} from "@/config/source-types";
 import {ph} from '@/utils/privacy';
 import {Tip} from "./tip";
+import {TypedValueInput} from "./typed-value-input";
 import {WhoDBChatIcon} from "./whodb-chat-icon";
 import {formatShortcut} from "@/utils/platform";
 import {matchesShortcut, SHORTCUTS} from "@/utils/shortcuts";
@@ -266,6 +267,9 @@ export function getInputPropsForColumnType(rawType: string): {
     return { type: 'text', inputMode: 'text' };
 }
 
+// Drivers return a plain date as midnight UTC.
+const midnight = /^(\d{4}-\d{2}-\d{2})T00:00:00Z$/;
+
 interface FormatOptions {
     dates?: boolean;
     booleans?: boolean;
@@ -282,6 +286,8 @@ function formatCellDisplay(value: string, columnType: string | undefined, option
             return dateTypes.has(type) ? date.toLocaleDateString() : date.toLocaleString();
         }
     }
+
+    if (dateTypes.has(type)) return value.replace(midnight, '$1');
 
     if (options.booleans && boolTypes.has(type)) {
         const lower = value.toLowerCase();
@@ -338,6 +344,10 @@ interface TableProps {
     enableKeyboardShortcuts?: boolean;
     formatDatesLocale?: boolean;
     formatBooleansReadable?: boolean;
+    /** The accepted values of each column that has such a list. */
+    columnOptions?: (string[] | undefined)[];
+    /** Called when the edit form opens. */
+    onEditOpen?: () => void;
 }
 
 export const StorageUnitTable: FC<TableProps> = ({
@@ -381,6 +391,8 @@ export const StorageUnitTable: FC<TableProps> = ({
     rawQuery,
     enforceMinHeight = false,
     enableKeyboardShortcuts = false,
+    columnOptions,
+    onEditOpen,
     formatDatesLocale = false,
     formatBooleansReadable = false,
 }) => {
@@ -488,7 +500,8 @@ export const StorageUnitTable: FC<TableProps> = ({
             return;
         }
         setEditIndex(index);
-        const rowData = [...rows[index]];
+        const rowData = rows[index].map((cell, column) => formatCellDisplay(cell, columnTypes?.[column], {}));
+        onEditOpen?.();
         setEditRow(rowData);
         // Store initial lengths to prevent input/textarea switching
         setEditRowInitialLengths(rowData.map(cell => cell?.length || 0));
@@ -515,7 +528,7 @@ export const StorageUnitTable: FC<TableProps> = ({
             const originalRow: Record<string, string | number> = {};
             if (rows[editIndex]) {
                 columns.forEach((col, idx) => {
-                    originalRow[col] = rows[editIndex][idx];
+                    originalRow[col] = formatCellDisplay(rows[editIndex][idx], columnTypes?.[idx], {});
                 });
             }
             onRowUpdate?.(updatedRow, originalRow)
@@ -530,7 +543,7 @@ export const StorageUnitTable: FC<TableProps> = ({
                     toast.error(t('errorUpdatingRow'));
                 });
         }
-    }, [canEditRows, editIndex, editRow, columns, onRowUpdate, rows, onRefresh, t]);
+    }, [canEditRows, editIndex, editRow, columns, columnTypes, onRowUpdate, rows, onRefresh, t]);
 
     // --- Export logic ---
     const hasSelectedRows = checked.length > 0;
@@ -1326,9 +1339,7 @@ export const StorageUnitTable: FC<TableProps> = ({
                     </Button>
                 </TableCell>
                 {paginatedRows[index]?.map((cell, cellIdx) => {
-                    const displayValue = (formatDatesLocale || formatBooleansReadable)
-                        ? formatCellDisplay(cell, columnTypes?.[cellIdx], { dates: formatDatesLocale, booleans: formatBooleansReadable })
-                        : cell;
+                    const displayValue = formatCellDisplay(cell, columnTypes?.[cellIdx], { dates: formatDatesLocale, booleans: formatBooleansReadable });
                     return (
                         <TableCell
                             key={columns[cellIdx]}
@@ -1560,7 +1571,7 @@ export const StorageUnitTable: FC<TableProps> = ({
                         aria-label={storageUnit ? `${storageUnit} data table` : 'Data table'}
                         aria-rowcount={paginatedRows.length}
                         aria-multiselectable={true}
-                        maxHeight={actualTableHeight + 48}
+                        maxHeight={actualTableHeight + (enableKeyboardShortcuts ? 60 : 48)}
                     >
                     <TableHeader data-column-count={columns.length}>
                         <ContextMenu>
@@ -1626,7 +1637,7 @@ export const StorageUnitTable: FC<TableProps> = ({
                                                     </p>
                                                     <p className="text-xs">{columnTypes?.[idx]?.toLowerCase()}</p>
                                                 </Tip>
-                                                {enableKeyboardShortcuts && <span className="ce-column-type">{columnTypes?.[idx]?.toLowerCase()}</span>}
+                                                {enableKeyboardShortcuts && <span className="ce-column-type" title={columnTypes?.[idx]?.toLowerCase()}>{columnTypes?.[idx]?.toLowerCase()}</span>}
                                             </TableHead>
                                         ))}
                                     </TableHeadRow>
@@ -1860,12 +1871,14 @@ export const StorageUnitTable: FC<TableProps> = ({
                                                 {columnTypes?.[idx] && <span>{columnTypes[idx].toLowerCase()}</span>}
                                             </div>
                                             {
-                                                editRowInitialLengths[idx] < 50 ?
-                                                    <Input
+                                                editRowInitialLengths[idx] < 50 && !jsonTypes.has(stripTypeSuffix(columnTypes?.[idx] ?? '').toUpperCase()) ?
+                                                    <TypedValueInput
                                                         key={`input-${col}`}
                                                         id={`edit-row-field-${idx}`}
                                                         value={editRow[idx] ?? ""}
-                                                        onChange={e => { handleInputChange(e.target.value, idx); }}
+                                                        onValueChange={value => { handleInputChange(value, idx); }}
+                                                        columnType={columnTypes?.[idx]}
+                                                        options={columnOptions?.[idx]}
                                                         data-testid={`editable-field-${idx}`}
                                                         {...getInputPropsForColumnType(columnTypes?.[idx] ?? '')}
                                                     />
@@ -1875,7 +1888,7 @@ export const StorageUnitTable: FC<TableProps> = ({
                                                         value={editRow[idx] ?? ""}
                                                         onChange={e => { handleInputChange(e.target.value, idx); }}
                                                         rows={5}
-                                                        className="min-h-[100px]"
+                                                        className={cn("min-h-[100px]", jsonTypes.has(stripTypeSuffix(columnTypes?.[idx] ?? '').toUpperCase()) && "font-mono text-xs")}
                                                         data-testid={`editable-field-${idx}`}
                                                     />
                                             }

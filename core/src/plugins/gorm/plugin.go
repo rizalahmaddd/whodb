@@ -116,6 +116,9 @@ type GormPluginFunctions interface {
 
 	// GetRowsOrderBy returns the ORDER BY clause for pagination queries
 	GetRowsOrderBy(db *gorm.DB, schema string, storageUnit string) string
+	// GetPageOrderBy returns the ORDER BY clause for one page of rows without a
+	// chosen sort. Exports do not use it, since sorting a whole table is costly.
+	GetPageOrderBy(db *gorm.DB, schema string, storageUnit string) string
 
 	// GetColumnCodec returns a codec for plugin-specific scanned column handling.
 	// Return nil to use the shared default scanner/formatter path.
@@ -400,7 +403,7 @@ func (p *GormPlugin) getGenericRows(db *gorm.DB, schema, storageUnit string, whe
 		query = builder.BuildOrderBy(query, sortList)
 	} else {
 		// Apply custom ordering if specified by the database plugin
-		if orderBy := p.GormPluginFunctions.GetRowsOrderBy(db, schema, storageUnit); orderBy != "" {
+		if orderBy := p.GormPluginFunctions.GetPageOrderBy(db, schema, storageUnit); orderBy != "" {
 			query = query.Order(orderBy)
 		}
 	}

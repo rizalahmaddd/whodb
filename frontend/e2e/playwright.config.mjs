@@ -62,6 +62,7 @@ const MUTATING_TESTS = [
   /keyboard-shortcuts\.spec/,
   /type-casting\.spec/,
   /sync\.ce\.spec/,
+  /data-browsing\.ce\.spec/,
 ];
 
 /**

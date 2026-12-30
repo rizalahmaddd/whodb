@@ -182,7 +182,7 @@ export const InternalPage: FC<IInternalPageProps> = (props) => {
                                 </div>
                             </div>
                         </div>
-                        {!isTablesPage && <ConnectionContext />}
+                        {(!isTablesPage || !sidebarOpen) && <ConnectionContext />}
                     </div>
                     {!isLoggedIn ? <div className="flex justify-center items-center h-full">
                         <Loading size="lg" />

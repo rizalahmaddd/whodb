@@ -20,6 +20,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/dromara/carbon/v2"
@@ -122,7 +123,7 @@ func (p *GormPlugin) describeRawColumns(rows *sql.Rows) ([]string, map[string]*s
 			baseTypeName := strings.ToUpper(colType.DatabaseTypeName())
 
 			if typesWithLength[baseTypeName] {
-				if length, ok := colType.Length(); ok && length > 0 {
+				if length, ok := boundedLength(colType); ok {
 					l := int(length)
 					column.Length = &l
 					colTypeName = fmt.Sprintf("%s(%d)", colTypeName, length)
@@ -267,6 +268,11 @@ func (p *GormPlugin) GetRowsOrderBy(db *gorm.DB, schema string, storageUnit stri
 	return ""
 }
 
+// GetPageOrderBy orders pages like GetRowsOrderBy by default.
+func (p *GormPlugin) GetPageOrderBy(db *gorm.DB, schema string, storageUnit string) string {
+	return p.GormPluginFunctions.GetRowsOrderBy(db, schema, storageUnit)
+}
+
 // GetColumnCodec returns nil by default.
 func (p *GormPlugin) GetColumnCodec(columnType string) ColumnCodec {
 	return nil
@@ -332,4 +338,11 @@ func (p *GormPlugin) ResolveGraphSchema(config *engine.PluginConfig, schema stri
 // doesn't report affected rows for mutations.
 func (p *GormPlugin) ShouldCheckRowsAffected() bool {
 	return true
+}
+
+// boundedLength returns the declared length of a column. Drivers report
+// math.MaxInt64 for types without a limit.
+func boundedLength(column interface{ Length() (int64, bool) }) (int64, bool) {
+	length, ok := column.Length()
+	return length, ok && length > 0 && length < math.MaxInt64
 }

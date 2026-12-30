@@ -103,7 +103,7 @@ func (p *GormPlugin) GetColumnConstraints(config *engine.PluginConfig, schema st
 				if comment, ok := col.Comment(); ok && comment != "" {
 					constraints[columnName]["comment"] = comment
 				}
-				if length, ok := col.Length(); ok && length > 0 {
+				if length, ok := boundedLength(col); ok {
 					constraints[columnName]["length"] = length
 				}
 				if precision, scale, ok := col.DecimalSize(); ok {

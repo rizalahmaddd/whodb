@@ -32,14 +32,13 @@ async function setThemeMode(page, mode) {
 
 // Helper to assert a setting value in localStorage (redux-persist format)
 const assertPersistedSetting = async (page, key, expectedValue) => {
-    const value = await page.evaluate(([k]) => {
+    await expect.poll(() => page.evaluate(([k]) => {
         const persistedSettings = localStorage.getItem('persist:settings');
         if (!persistedSettings) return null;
         const parsed = JSON.parse(persistedSettings);
         // Redux-persist double-encodes values as JSON strings
         return parsed[k] ? JSON.parse(parsed[k]) : null;
-    }, [key]);
-    expect(value).toEqual(expectedValue);
+    }, [key])).toEqual(expectedValue);
 };
 
 test.describe('Settings', () => {

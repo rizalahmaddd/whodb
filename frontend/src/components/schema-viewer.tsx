@@ -26,7 +26,7 @@ import type { GetStorageUnitsQuery, SourceObjectRefInput} from "@graphql";
 import {GetStorageUnitRowsDocument, GetStorageUnitsDocument, SourceAction} from "@graphql";
 import {WhoDBChatIcon} from "./whodb-chat-icon";
 import type {FC} from "react";
-import { useCallback, useEffect, useMemo, useState} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {InternalRoutes} from "../config/routes";
 import {useSourceContract} from "../hooks/useSourceContract";
@@ -46,6 +46,10 @@ type SchemaViewerProps = {
 };
 
 const SchemaViewerUnit: FC<{unit: SourceBrowserObject; selected: boolean; onSelect: (name: string) => void}> = ({unit, selected, onSelect}) => {
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (selected) ref.current?.scrollIntoView({ block: 'nearest' });
+    }, [selected]);
     const metadataCount = unit.Attributes.find(attribute => attribute.Key === 'Count')?.Value;
     const knownCount = metadataCount != null && metadataCount !== 'unknown' ? metadataCount : undefined;
     const {data} = useQuery(GetStorageUnitRowsDocument, knownCount == null && unit.Actions.includes(SourceAction.ViewRows)
@@ -53,7 +57,7 @@ const SchemaViewerUnit: FC<{unit: SourceBrowserObject; selected: boolean; onSele
         : skipToken);
     const count = knownCount ?? data?.Row.TotalCount;
 
-    return <Button
+    return <div ref={ref} className="shrink-0"><Button
         type="button"
         variant={selected ? 'secondary' : 'ghost'}
         className="w-full justify-start text-left"
@@ -63,7 +67,7 @@ const SchemaViewerUnit: FC<{unit: SourceBrowserObject; selected: boolean; onSele
         <WhoDBChatIcon name="table" />
         <span className="min-w-0 flex-1 truncate" title={unit.Name}>{unit.Name}</span>
         {count != null && <span className="ce-schema-row-count">{count}</span>}
-    </Button>;
+    </Button></div>;
 };
 
 /** Renders searchable source objects beside the selected object. */
@@ -156,7 +160,7 @@ export const SchemaViewer: FC<SchemaViewerProps> = ({ parentRef: explicitParentR
 
     return (
         <aside className="ce-secondary-panel ce-schema-viewer flex h-full w-full flex-col" data-testid="schema-viewer" aria-label={storageUnitLabel}>
-            <SidebarContent>
+            <SidebarContent className="min-h-0 overflow-hidden">
                 <SidebarHeader>
                     <h1 className="text-sm font-semibold">
                         {storageUnitLabel}
@@ -170,7 +174,7 @@ export const SchemaViewer: FC<SchemaViewerProps> = ({ parentRef: explicitParentR
                         aria-label={t('searchTables')}
                     />
                 </div>
-                <SidebarGroup>
+                <SidebarGroup className="min-h-0 flex-1 overflow-y-auto">
                     {
                         loading ? (
                             <div className="flex-1 flex items-center justify-center">

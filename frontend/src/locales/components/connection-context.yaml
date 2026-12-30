@@ -1,0 +1,11 @@
+en_US:
+  label: Current connection
+  switchConnection: Switch connection
+  switchDatabase: Switch database
+  switchSchema: Switch schema
+  switchFailed: Could not switch
+  search: Search
+  noResults: Nothing found
+  copyTable: Copy the table name
+  copied: Copied {name}
+  copyFailed: Could not copy the name
