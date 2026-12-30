@@ -242,6 +242,8 @@ type ComplexityRoot struct {
 		LoginSource                      func(childComplexity int, credentials model.SourceLoginInput) int
 		LoginWithSourceProfile           func(childComplexity int, profile model.SourceProfileLoginInput) int
 		Logout                           func(childComplexity int) int
+		RemoveSourceConnection           func(childComplexity int, id string) int
+		RenameSourceConnection           func(childComplexity int, id string, name string) int
 		RunAIDecision                    func(childComplexity int, input model.AIDecisionInput) int
 		TestSourceConnection             func(childComplexity int, credentials model.SourceLoginInput) int
 		UpdateSettings                   func(childComplexity int, newSettings model.SettingsConfigInput) int
@@ -271,6 +273,7 @@ type ComplexityRoot struct {
 		SettingsConfig               func(childComplexity int) int
 		SourceColumns                func(childComplexity int, ref model.SourceObjectRefInput) int
 		SourceColumnsBatch           func(childComplexity int, refs []*model.SourceObjectRefInput) int
+		SourceConnections            func(childComplexity int) int
 		SourceContent                func(childComplexity int, ref model.SourceObjectRefInput) int
 		SourceFieldConstraints       func(childComplexity int, ref model.SourceObjectRefInput) int
 		SourceFieldOptions           func(childComplexity int, sourceType string, fieldKey string, values []*model.RecordInput) int
@@ -310,6 +313,17 @@ type ComplexityRoot struct {
 		EnableNewUI           func(childComplexity int) int
 		MaxPageSize           func(childComplexity int) int
 		MetricsEnabled        func(childComplexity int) int
+	}
+
+	SourceConnection struct {
+		Database      func(childComplexity int) int
+		Hostname      func(childComplexity int) int
+		ID            func(childComplexity int) int
+		Name          func(childComplexity int) int
+		Port          func(childComplexity int) int
+		SSLConfigured func(childComplexity int) int
+		SourceType    func(childComplexity int) int
+		Username      func(childComplexity int) int
 	}
 
 	SourceConnectionField struct {
@@ -385,6 +399,11 @@ type ComplexityRoot struct {
 		Scale            func(childComplexity int) int
 		Type             func(childComplexity int) int
 		Unique           func(childComplexity int) int
+	}
+
+	SourceLoginResponse struct {
+		ConnectionID func(childComplexity int) int
+		Status       func(childComplexity int) int
 	}
 
 	SourceMetadataTraits struct {
@@ -540,9 +559,11 @@ type ComplexityRoot struct {
 // region    ************************** generated!.gotpl **************************
 
 type MutationResolver interface {
-	LoginSource(ctx context.Context, credentials model.SourceLoginInput) (*model.StatusResponse, error)
+	LoginSource(ctx context.Context, credentials model.SourceLoginInput) (*model.SourceLoginResponse, error)
 	LoginWithSourceProfile(ctx context.Context, profile model.SourceProfileLoginInput) (*model.StatusResponse, error)
 	Logout(ctx context.Context) (*model.StatusResponse, error)
+	RenameSourceConnection(ctx context.Context, id string, name string) (*model.StatusResponse, error)
+	RemoveSourceConnection(ctx context.Context, id string) (*model.StatusResponse, error)
 	ExportSourceConnection(ctx context.Context, id string, includeSecrets bool) ([]*model.Record, error)
 	TestSourceConnection(ctx context.Context, credentials model.SourceLoginInput) (*model.StatusResponse, error)
 	UpdateSettings(ctx context.Context, newSettings model.SettingsConfigInput) (*model.StatusResponse, error)
@@ -567,6 +588,7 @@ type QueryResolver interface {
 	SourceTypes(ctx context.Context) ([]*model.SourceType, error)
 	SourceFieldOptions(ctx context.Context, sourceType string, fieldKey string, values []*model.RecordInput) ([]string, error)
 	SourceSession(ctx context.Context) (*model.SourceSession, error)
+	SourceConnections(ctx context.Context) ([]*model.SourceConnection, error)
 	SourceSessionMetadata(ctx context.Context) (*model.SourceSessionMetadata, error)
 	SourceObjectCreationMetadata(ctx context.Context, parent *model.SourceObjectRefInput) (*model.ObjectCreationMetadata, error)
 	SourceObjects(ctx context.Context, parent *model.SourceObjectRefInput, kinds []model.SourceObjectKind) ([]*model.SourceObject, error)
@@ -1453,6 +1475,28 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.Logout(childComplexity), true
+	case "Mutation.RemoveSourceConnection":
+		if e.ComplexityRoot.Mutation.RemoveSourceConnection == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_RemoveSourceConnection_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.RemoveSourceConnection(childComplexity, args["id"].(string)), true
+	case "Mutation.RenameSourceConnection":
+		if e.ComplexityRoot.Mutation.RenameSourceConnection == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_RenameSourceConnection_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.RenameSourceConnection(childComplexity, args["id"].(string), args["name"].(string)), true
 	case "Mutation.RunAIDecision":
 		if e.ComplexityRoot.Mutation.RunAIDecision == nil {
 			break
@@ -1644,6 +1688,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.SourceColumnsBatch(childComplexity, args["refs"].([]*model.SourceObjectRefInput)), true
+	case "Query.SourceConnections":
+		if e.ComplexityRoot.Query.SourceConnections == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.SourceConnections(childComplexity), true
 	case "Query.SourceContent":
 		if e.ComplexityRoot.Query.SourceContent == nil {
 			break
@@ -1855,6 +1905,55 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SettingsConfig.MetricsEnabled(childComplexity), true
+
+	case "SourceConnection.Database":
+		if e.ComplexityRoot.SourceConnection.Database == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceConnection.Database(childComplexity), true
+	case "SourceConnection.Hostname":
+		if e.ComplexityRoot.SourceConnection.Hostname == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceConnection.Hostname(childComplexity), true
+	case "SourceConnection.Id":
+		if e.ComplexityRoot.SourceConnection.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceConnection.ID(childComplexity), true
+	case "SourceConnection.Name":
+		if e.ComplexityRoot.SourceConnection.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceConnection.Name(childComplexity), true
+	case "SourceConnection.Port":
+		if e.ComplexityRoot.SourceConnection.Port == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceConnection.Port(childComplexity), true
+	case "SourceConnection.SSLConfigured":
+		if e.ComplexityRoot.SourceConnection.SSLConfigured == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceConnection.SSLConfigured(childComplexity), true
+	case "SourceConnection.SourceType":
+		if e.ComplexityRoot.SourceConnection.SourceType == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceConnection.SourceType(childComplexity), true
+	case "SourceConnection.Username":
+		if e.ComplexityRoot.SourceConnection.Username == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceConnection.Username(childComplexity), true
 
 	case "SourceConnectionField.DefaultValue":
 		if e.ComplexityRoot.SourceConnectionField.DefaultValue == nil {
@@ -2169,6 +2268,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceFieldConstraints.Unique(childComplexity), true
+
+	case "SourceLoginResponse.ConnectionId":
+		if e.ComplexityRoot.SourceLoginResponse.ConnectionID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceLoginResponse.ConnectionID(childComplexity), true
+	case "SourceLoginResponse.Status":
+		if e.ComplexityRoot.SourceLoginResponse.Status == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceLoginResponse.Status(childComplexity), true
 
 	case "SourceMetadataTraits.Columns":
 		if e.ComplexityRoot.SourceMetadataTraits.Columns == nil {
@@ -3289,6 +3401,28 @@ func (ec *executionContext) childFields_SettingsConfig(ctx context.Context, fiel
 	return nil, fmt.Errorf("no field named %q was found under type SettingsConfig", field.Name)
 }
 
+func (ec *executionContext) childFields_SourceConnection(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "Id":
+		return ec.fieldContext_SourceConnection_Id(ctx, field)
+	case "Name":
+		return ec.fieldContext_SourceConnection_Name(ctx, field)
+	case "SourceType":
+		return ec.fieldContext_SourceConnection_SourceType(ctx, field)
+	case "Hostname":
+		return ec.fieldContext_SourceConnection_Hostname(ctx, field)
+	case "Port":
+		return ec.fieldContext_SourceConnection_Port(ctx, field)
+	case "Username":
+		return ec.fieldContext_SourceConnection_Username(ctx, field)
+	case "Database":
+		return ec.fieldContext_SourceConnection_Database(ctx, field)
+	case "SSLConfigured":
+		return ec.fieldContext_SourceConnection_SSLConfigured(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SourceConnection", field.Name)
+}
+
 func (ec *executionContext) childFields_SourceConnectionField(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "Key":
@@ -3437,6 +3571,16 @@ func (ec *executionContext) childFields_SourceFieldConstraints(ctx context.Conte
 		return ec.fieldContext_SourceFieldConstraints_Scale(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type SourceFieldConstraints", field.Name)
+}
+
+func (ec *executionContext) childFields_SourceLoginResponse(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "Status":
+		return ec.fieldContext_SourceLoginResponse_Status(ctx, field)
+	case "ConnectionId":
+		return ec.fieldContext_SourceLoginResponse_ConnectionId(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SourceLoginResponse", field.Name)
 }
 
 func (ec *executionContext) childFields_SourceMetadataTraits(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -4098,6 +4242,42 @@ func (ec *executionContext) field_Mutation_LoginWithSourceProfile_args(ctx conte
 		return nil, err
 	}
 	args["profile"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_RemoveSourceConnection_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_RenameSourceConnection_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "name",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["name"] = arg1
 	return args, nil
 }
 
@@ -7265,8 +7445,8 @@ func (ec *executionContext) _Mutation_LoginSource(ctx context.Context, field gra
 			return ec.Resolvers.Mutation().LoginSource(ctx, fc.Args["credentials"].(model.SourceLoginInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.StatusResponse) graphql.Marshaler {
-			return ec.marshalNStatusResponse2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐStatusResponse(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SourceLoginResponse) graphql.Marshaler {
+			return ec.marshalNSourceLoginResponse2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceLoginResponse(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7279,7 +7459,7 @@ func (ec *executionContext) fieldContext_Mutation_LoginSource(ctx context.Contex
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_StatusResponse(ctx, field)
+			return ec.childFields_SourceLoginResponse(ctx, field)
 		},
 	}
 	defer func() {
@@ -7368,6 +7548,94 @@ func (ec *executionContext) fieldContext_Mutation_Logout(_ context.Context, fiel
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_StatusResponse(ctx, field)
 		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_RenameSourceConnection(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_RenameSourceConnection(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().RenameSourceConnection(ctx, fc.Args["id"].(string), fc.Args["name"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.StatusResponse) graphql.Marshaler {
+			return ec.marshalNStatusResponse2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐStatusResponse(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_RenameSourceConnection(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_StatusResponse(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_RenameSourceConnection_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_RemoveSourceConnection(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_RemoveSourceConnection(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().RemoveSourceConnection(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.StatusResponse) graphql.Marshaler {
+			return ec.marshalNStatusResponse2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐStatusResponse(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_RemoveSourceConnection(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_StatusResponse(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_RemoveSourceConnection_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }
@@ -8483,6 +8751,38 @@ func (ec *executionContext) fieldContext_Query_SourceSession(_ context.Context, 
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_SourceSession(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_SourceConnections(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_SourceConnections(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().SourceConnections(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.SourceConnection) graphql.Marshaler {
+			return ec.marshalNSourceConnection2ᚕᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceConnectionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_SourceConnections(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SourceConnection(ctx, field)
 		},
 	}
 	return fc, nil
@@ -9614,6 +9914,190 @@ func (ec *executionContext) _SettingsConfig_MaxPageSize(ctx context.Context, fie
 }
 func (ec *executionContext) fieldContext_SettingsConfig_MaxPageSize(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SettingsConfig", field, false, false, "Int")
+}
+
+func (ec *executionContext) _SourceConnection_Id(ctx context.Context, field graphql.CollectedField, obj *model.SourceConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceConnection_Id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceConnection_Id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceConnection", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceConnection_Name(ctx context.Context, field graphql.CollectedField, obj *model.SourceConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceConnection_Name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceConnection_Name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceConnection", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceConnection_SourceType(ctx context.Context, field graphql.CollectedField, obj *model.SourceConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceConnection_SourceType(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SourceType, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceConnection_SourceType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceConnection", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceConnection_Hostname(ctx context.Context, field graphql.CollectedField, obj *model.SourceConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceConnection_Hostname(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Hostname, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceConnection_Hostname(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceConnection", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceConnection_Port(ctx context.Context, field graphql.CollectedField, obj *model.SourceConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceConnection_Port(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Port, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceConnection_Port(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceConnection", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceConnection_Username(ctx context.Context, field graphql.CollectedField, obj *model.SourceConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceConnection_Username(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Username, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceConnection_Username(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceConnection", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceConnection_Database(ctx context.Context, field graphql.CollectedField, obj *model.SourceConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceConnection_Database(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Database, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceConnection_Database(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceConnection", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceConnection_SSLConfigured(ctx context.Context, field graphql.CollectedField, obj *model.SourceConnection) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceConnection_SSLConfigured(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SSLConfigured, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceConnection_SSLConfigured(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceConnection", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _SourceConnectionField_Key(ctx context.Context, field graphql.CollectedField, obj *model.SourceConnectionField) (ret graphql.Marshaler) {
@@ -10823,6 +11307,52 @@ func (ec *executionContext) _SourceFieldConstraints_Scale(ctx context.Context, f
 }
 func (ec *executionContext) fieldContext_SourceFieldConstraints_Scale(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SourceFieldConstraints", field, false, false, "Int")
+}
+
+func (ec *executionContext) _SourceLoginResponse_Status(ctx context.Context, field graphql.CollectedField, obj *model.SourceLoginResponse) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceLoginResponse_Status(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Status, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceLoginResponse_Status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceLoginResponse", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _SourceLoginResponse_ConnectionId(ctx context.Context, field graphql.CollectedField, obj *model.SourceLoginResponse) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceLoginResponse_ConnectionId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ConnectionID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_SourceLoginResponse_ConnectionId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceLoginResponse", field, false, false, "String")
 }
 
 func (ec *executionContext) _SourceMetadataTraits_Columns(ctx context.Context, field graphql.CollectedField, obj *model.SourceMetadataTraits) (ret graphql.Marshaler) {
@@ -16811,6 +17341,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "RenameSourceConnection":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_RenameSourceConnection(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "RemoveSourceConnection":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_RemoveSourceConnection(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "ExportSourceConnection":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_ExportSourceConnection(ctx, field)
@@ -17061,6 +17605,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_SourceSession(ctx, field)
+				})
+		case "SourceConnections":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_SourceConnections(ctx, field)
 				})
 		case "SourceSessionMetadata":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -17359,6 +17909,74 @@ func (ec *executionContext) _SettingsConfig(ctx context.Context, sel ast.Selecti
 			}
 		case "MaxPageSize":
 			out.Values[i] = ec._SettingsConfig_MaxPageSize(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var sourceConnectionImplementors = []string{"SourceConnection"}
+
+func (ec *executionContext) _SourceConnection(ctx context.Context, sel ast.SelectionSet, obj *model.SourceConnection) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, sourceConnectionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SourceConnection")
+		case "Id":
+			out.Values[i] = ec._SourceConnection_Id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Name":
+			out.Values[i] = ec._SourceConnection_Name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "SourceType":
+			out.Values[i] = ec._SourceConnection_SourceType(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Hostname":
+			out.Values[i] = ec._SourceConnection_Hostname(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Port":
+			out.Values[i] = ec._SourceConnection_Port(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Username":
+			out.Values[i] = ec._SourceConnection_Username(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Database":
+			out.Values[i] = ec._SourceConnection_Database(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "SSLConfigured":
+			out.Values[i] = ec._SourceConnection_SSLConfigured(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -17838,6 +18456,44 @@ func (ec *executionContext) _SourceFieldConstraints(ctx context.Context, sel ast
 			}
 		case "Scale":
 			out.Values[i] = ec._SourceFieldConstraints_Scale(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var sourceLoginResponseImplementors = []string{"SourceLoginResponse"}
+
+func (ec *executionContext) _SourceLoginResponse(ctx context.Context, sel ast.SelectionSet, obj *model.SourceLoginResponse) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, sourceLoginResponseImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SourceLoginResponse")
+		case "Status":
+			out.Values[i] = ec._SourceLoginResponse_Status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ConnectionId":
+			out.Values[i] = ec._SourceLoginResponse_ConnectionId(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -19876,6 +20532,30 @@ func (ec *executionContext) marshalNSourceCategory2githubᚗcomᚋclideyᚋwhodb
 	return v
 }
 
+func (ec *executionContext) marshalNSourceConnection2ᚕᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceConnectionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SourceConnection) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNSourceConnection2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceConnection(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNSourceConnection2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceConnection(ctx context.Context, sel ast.SelectionSet, v *model.SourceConnection) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "SourceConnection!")
+		return graphql.Null
+	}
+	return ec._SourceConnection(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNSourceConnectionField2ᚕᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceConnectionFieldᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SourceConnectionField) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -20049,6 +20729,14 @@ func (ec *executionContext) marshalNSourceHostInputURLParser2githubᚗcomᚋclid
 func (ec *executionContext) unmarshalNSourceLoginInput2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceLoginInput(ctx context.Context, v any) (model.SourceLoginInput, error) {
 	res, err := ec.unmarshalInputSourceLoginInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNSourceLoginResponse2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceLoginResponse(ctx context.Context, sel ast.SelectionSet, v *model.SourceLoginResponse) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "SourceLoginResponse!")
+		return graphql.Null
+	}
+	return ec._SourceLoginResponse(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNSourceMetadataFidelity2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceMetadataFidelity(ctx context.Context, v any) (model.SourceMetadataFidelity, error) {

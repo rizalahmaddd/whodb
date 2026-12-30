@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {skipToken, useQuery} from "@apollo/client/react";
+import {skipToken, useMutation, useQuery} from "@apollo/client/react";
 import {
     Button,
     cn,
@@ -52,16 +52,19 @@ import {
     IconTerminal as CommandLineIcon,
     IconMail as EnvelopeIcon,
     IconInfo as InformationCircleIcon,
+    IconRename as RenameIcon,
     IconPlusCircle as PlusCircleIcon,
     IconApp as RectangleGroupIcon,
     IconTable as TableCellsIcon,
     IconClose as XMarkIcon,
     SearchSelect,
+    toast,
 } from '@clidey/ux';
 import {
     GetSchemaDocument,
     GetSslStatusDocument,
     GetUpdateInfoDocument,
+    RemoveSourceConnectionDocument,
     SourceProfileLabelStrategy,
     SourceFieldOptionsDocument,
 } from '@graphql';
@@ -89,6 +92,7 @@ import {dismissBackupHint, hasDismissedBackupHint} from "../../utils/platform-hi
 import {ph} from "../../utils/privacy";
 import {useSourceContract} from "../../hooks/useSourceContract";
 import {useSourceTypeItems} from "../../hooks/useSourceCatalog";
+import {RenameProfileDialog} from "./rename-profile-dialog";
 import {PlatformExplainerDialog} from "./platform-explainer-dialog";
 import {Icons} from "../icons";
 import {Loading} from "../loading";
@@ -98,6 +102,7 @@ import {useProfileSwitch} from "@/hooks/use-profile-switch";
 import {buildSourceSchemaQuery} from "@/utils/source-refs";
 
 function getProfileLabel(profile: LocalLoginProfile, item: SourceTypeItem | undefined) {
+    if (profile.Name) return profile.Name;
     if (profile.Saved) return profile.Id;
     if (item?.traits?.presentation.profileLabelStrategy === SourceProfileLabelStrategy.Hostname && profile.Hostname) {
         return profile.Hostname;
@@ -115,6 +120,18 @@ function getProfileLabel(profile: LocalLoginProfile, item: SourceTypeItem | unde
         return profile.Hostname;
     }
     return profile.Type;
+}
+
+// Several servers can share a host and user, so labels that collide get the port and database.
+function getProfileLabels(profiles: LocalLoginProfile[], items: SourceTypeItem[]): Map<string, string> {
+    const labels = profiles.map(profile => getProfileLabel(profile, findSourceTypeItem(items, profile.Type)));
+    return new Map(profiles.map((profile, index) => {
+        const label = labels[index];
+        if (profile.Name || labels.filter(other => other === label).length === 1) return [profile.Id, label];
+        const port = profile.Advanced.find(value => value.Key === "Port")?.Value;
+        const details = [port, profile.Database].filter(Boolean).join("/");
+        return [profile.Id, details ? `${label} (${details})` : label];
+    }));
 }
 
 function getProfileIcon(profile: LocalLoginProfile) {
@@ -276,10 +293,15 @@ export const Sidebar: FC = () => {
         errorMessage: t('errorSigningIn'),
     });
     const { items: sourceTypeItems } = useSourceTypeItems();
+    const [removeConnection] = useMutation(RemoveSourceConnectionDocument);
+    const [showRenameDialog, setShowRenameDialog] = useState(false);
+    const [profileSelectKey, setProfileSelectKey] = useState(0);
+
+    const profileLabels = useMemo(() => getProfileLabels(profiles, sourceTypeItems), [profiles, sourceTypeItems]);
 
     const profileOptions = useMemo(() => profiles.map(profile => ({
             value: profile.Id,
-            label: getProfileLabel(profile, findSourceTypeItem(sourceTypeItems, profile.Type)),
+            label: profileLabels.get(profile.Id) ?? profile.Id,
             icon: (
                 <DatabaseIconWithBadge
                     icon={getProfileIcon(profile)}
@@ -290,7 +312,7 @@ export const Sidebar: FC = () => {
                 />
             ),
             profile,
-        })), [profiles, current?.Id, sslStatus, sourceTypeItems]);
+        })), [profiles, profileLabels, current?.Id, sslStatus]);
 
     const currentProfileOption = useMemo(() => {
         if (!current) return undefined;
@@ -388,7 +410,7 @@ export const Sidebar: FC = () => {
     // Logout single profile — show dialog first, remove after switch
     const handleLogoutProfile = useCallback(() => {
         if (!current) return;
-        const remainingProfiles = profiles.filter(p => p.Id !== current.Id);
+        const remainingProfiles = profiles.filter(p => p.Id !== current.Id && p.Connected !== false);
         if (remainingProfiles.length === 0) {
             performLogout(navigate);
             return;
@@ -402,15 +424,26 @@ export const Sidebar: FC = () => {
         performLogout(navigate);
     }, [navigate]);
 
+    const disconnectProfile = useCallback(async (id: string) => {
+        const connected = profiles.find(profile => profile.Id === id)?.Connected;
+        dispatch(AuthActions.remove({ id }));
+        if (!connected) return;
+        try {
+            await removeConnection({ variables: { id } });
+        } catch (error) {
+            toast.error(t('removeFailed', { error: error instanceof Error ? error.message : String(error) }));
+        }
+    }, [dispatch, profiles, removeConnection, t]);
+
     // Profile switch dialog handlers
     const handleDialogProfileSwitch = useCallback(async (profile: LocalLoginProfile) => {
         setShowProfileSwitchDialog(false);
-        await switchProfile(profile);
-        if (logoutProfileId) {
-            dispatch(AuthActions.remove({ id: logoutProfileId }));
-            setLogoutProfileId(null);
+        const switched = await switchProfile(profile);
+        if (switched && logoutProfileId) {
+            await disconnectProfile(logoutProfileId);
         }
-    }, [switchProfile, logoutProfileId, dispatch]);
+        setLogoutProfileId(null);
+    }, [switchProfile, logoutProfileId, disconnectProfile]);
 
     const handleDialogAddProfile = useCallback(() => {
         setShowProfileSwitchDialog(false);
@@ -421,10 +454,10 @@ export const Sidebar: FC = () => {
     const handleLoginSuccess = useCallback(() => {
         setShowLoginCard(false);
         if (logoutProfileId) {
-            dispatch(AuthActions.remove({ id: logoutProfileId }));
+            void disconnectProfile(logoutProfileId);
             setLogoutProfileId(null);
         }
-    }, [logoutProfileId, dispatch]);
+    }, [logoutProfileId, disconnectProfile]);
 
     const handleProfileSwitchDialogChange = useCallback((open: boolean) => {
         if (!open) {
@@ -433,13 +466,24 @@ export const Sidebar: FC = () => {
         setShowProfileSwitchDialog(open);
     }, []);
 
+    // SearchSelect stays open when an extra option is chosen and has no open prop, so remount it.
+    const closeProfileSelect = useCallback(() => { setProfileSelectKey(key => key + 1); }, []);
+
+    const handleRenameProfile = useCallback(() => {
+        closeProfileSelect();
+        setTimeout(() => {
+            setShowRenameDialog(true);
+        }, 100);
+    }, [closeProfileSelect]);
+
     // Add profile logic
     const handleAddProfile = useCallback(() => {
+        closeProfileSelect();
         // Small delay to allow dropdown to close before opening sheet
         setTimeout(() => {
             setShowLoginCard(true);
         }, 100);
-    }, []);
+    }, [closeProfileSelect]);
 
     // Load EE sidebar nav component if registered
     const EESidebarNav = getComponent('ee-sidebar-nav') as LazyExoticComponent<FC<EESidebarNavProps>> | undefined;
@@ -531,6 +575,25 @@ export const Sidebar: FC = () => {
         });
     }, [currentId, currentDatabase, currentType, dispatch, getDatabases, getSchemas, refetchSslStatus, supportsDatabaseSwitching, supportsSchema]);
 
+    const profileExtraOptions = isEmbedded ? undefined : (
+        <>
+            {current?.Connected && (
+                <CommandItem key="__rename__" value="__rename__" onSelect={handleRenameProfile}>
+                    <span className="flex items-center gap-sm">
+                        <RenameIcon className="w-4 h-4" />
+                        {t('renameProfile')}
+                    </span>
+                </CommandItem>
+            )}
+            <CommandItem key="__add__" value="__add__" onSelect={handleAddProfile}>
+                <span className="flex items-center gap-sm text-green-500">
+                    <PlusCircleIcon className="w-4 h-4 stroke-green-500" />
+                    {t('addAnotherProfile')}
+                </span>
+            </CommandItem>
+        </>
+    );
+
     // Listen for menu event to open add profile form
     useEffect(() => {
         const handleOpenAddProfile = () => {
@@ -584,6 +647,7 @@ export const Sidebar: FC = () => {
                                     <EESidebarNav open={open} pathname={pathname} dropdowns={
                                         <>
                                             <SearchSelect
+                                                key={profileSelectKey}
                                                 label={t('profile')}
                                                 options={profileOptions}
                                                 value={currentProfileOption?.value}
@@ -591,14 +655,7 @@ export const Sidebar: FC = () => {
                                                 placeholder={t('selectProfile')}
                                                 searchPlaceholder={t('searchProfile')}
                                                 onlyIcon={false}
-                                                extraOptions={!isEmbedded ? (
-                                                    <CommandItem key="__add__" value="__add__" onSelect={handleAddProfile}>
-                                                        <span className="flex items-center gap-sm text-green-500">
-                                                            <PlusCircleIcon className="w-4 h-4 stroke-green-500" />
-                                                            {t('addAnotherProfile')}
-                                                        </span>
-                                                    </CommandItem>
-                                                ) : undefined}
+                                                extraOptions={profileExtraOptions}
                                                 side="left" align="start"
                                                 buttonClassName={ph.mask}
                                                 buttonProps={{ "data-testid": "sidebar-profile", "data-collapsed": !open }}
@@ -639,6 +696,7 @@ export const Sidebar: FC = () => {
                                     {open && (
                                         <div className="flex flex-col gap-sm mb-4">
                                             <SearchSelect
+                                                key={profileSelectKey}
                                                 label={t('profile')}
                                                 options={profileOptions}
                                                 value={currentProfileOption?.value}
@@ -646,14 +704,7 @@ export const Sidebar: FC = () => {
                                                 placeholder={t('selectProfile')}
                                                 searchPlaceholder={t('searchProfile')}
                                                 onlyIcon={!open}
-                                                extraOptions={!isEmbedded ? (
-                                                    <CommandItem key="__add__" value="__add__" onSelect={handleAddProfile}>
-                                                        <span className="flex items-center gap-sm text-green-500">
-                                                            <PlusCircleIcon className="w-4 h-4 stroke-green-500" />
-                                                            {t('addAnotherProfile')}
-                                                        </span>
-                                                    </CommandItem>
-                                                ) : undefined}
+                                                extraOptions={profileExtraOptions}
                                                 side="left" align="start"
                                                 buttonClassName={ph.mask}
                                                 buttonProps={{ "data-testid": "sidebar-profile", "data-collapsed": !open }}
@@ -769,6 +820,7 @@ export const Sidebar: FC = () => {
                                         </div>
                                     )}
                                     <SearchSelect
+                                        key={profileSelectKey}
                                         label={t('profile')}
                                         options={profileOptions}
                                         value={currentProfileOption?.value}
@@ -776,18 +828,7 @@ export const Sidebar: FC = () => {
                                         placeholder={t('selectProfile')}
                                         searchPlaceholder={t('searchProfile')}
                                         onlyIcon={!open}
-                                        extraOptions={!isEmbedded ? (
-                                            <CommandItem
-                                                key="__add__"
-                                                value="__add__"
-                                                onSelect={handleAddProfile}
-                                            >
-                                                <span className="flex items-center gap-sm text-green-500">
-                                                    <PlusCircleIcon className="w-4 h-4 stroke-green-500" />
-                                                    {t('addAnotherProfile')}
-                                                </span>
-                                            </CommandItem>
-                                        ) : undefined}
+                                        extraOptions={profileExtraOptions}
                                         side={open ? "bottom" : "right"} align="start"
                                         buttonClassName={cn(ph.mask, 'ce-sidebar-profile-button')}
                                         buttonProps={{
@@ -993,6 +1034,9 @@ export const Sidebar: FC = () => {
                 onOpenChange={(dialogOpen) => { if (!dialogOpen) setPlatformExplainerTrigger(null); }}
                 trigger={platformExplainerTrigger ?? "sidebar"}
             />
+            {current && (
+                <RenameProfileDialog open={showRenameDialog} onOpenChange={setShowRenameDialog} profile={current} />
+            )}
             <Dialog open={showProfileSwitchDialog} onOpenChange={handleProfileSwitchDialogChange}>
                 <DialogContent className="max-w-sm" onInteractOutside={(e) => { e.preventDefault(); }} onEscapeKeyDown={(e) => { e.preventDefault(); }}>
                     <DialogHeader>
@@ -1001,7 +1045,6 @@ export const Sidebar: FC = () => {
                     </DialogHeader>
                     <div className="flex flex-col gap-1 mt-2">
                         {profiles.filter(p => p.Id !== logoutProfileId).map(profile => {
-                            const sourceTypeItem = findSourceTypeItem(sourceTypeItems, profile.Type);
                             return (
                                 <button
                                     key={profile.Id}
@@ -1012,7 +1055,7 @@ export const Sidebar: FC = () => {
                                         icon={getProfileIcon(profile)}
                                         size="sm"
                                     />
-                                    <span className={cn("text-sm font-medium truncate", ph.mask)}>{getProfileLabel(profile, sourceTypeItem)}</span>
+                                    <span className={cn("text-sm font-medium truncate", ph.mask)}>{profileLabels.get(profile.Id)}</span>
                                 </button>
                             );
                         })}

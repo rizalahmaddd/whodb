@@ -25,6 +25,7 @@ import (
 
 	"github.com/clidey/whodb/core/graph/model"
 	"github.com/clidey/whodb/core/src/auth"
+	"github.com/clidey/whodb/core/src/common/ssl"
 	"github.com/clidey/whodb/core/src/source"
 	"github.com/clidey/whodb/core/src/sourcecatalog"
 )
@@ -576,6 +577,25 @@ func sourceProfilesToModel(profiles []source.Profile) []*model.SourceProfile {
 			IsEnvironmentDefined: profile.IsEnvironmentDefined,
 			Source:               profile.Source,
 			SSLConfigured:        profile.SSLConfigured,
+		})
+	}
+	return mapped
+}
+
+func sourceConnectionsToModel(connections []auth.SessionConnection) []*model.SourceConnection {
+	mapped := make([]*model.SourceConnection, 0, len(connections))
+	for _, connection := range connections {
+		values := connection.Credentials.Values
+		sslMode := values[ssl.KeySSLMode]
+		mapped = append(mapped, &model.SourceConnection{
+			ID:            connection.ID,
+			Name:          connection.Name,
+			SourceType:    connection.Credentials.SourceType,
+			Hostname:      values["Hostname"],
+			Port:          values["Port"],
+			Username:      values["Username"],
+			Database:      values["Database"],
+			SSLConfigured: sslMode != "" && sslMode != string(ssl.SSLModeDisabled),
 		})
 	}
 	return mapped

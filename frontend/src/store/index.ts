@@ -33,6 +33,7 @@ import { exploreConditionsReducers } from './explore-conditions';
 import { runMigrations } from './migrations';
 import { stripProfileSecrets } from '../utils/credential-secrets';
 import { isDesktopApp } from '../utils/external-links';
+import { writeTabConnection } from '../utils/tab-connection';
 
 // Run migrations before initializing the store
 runMigrations();
@@ -212,6 +213,16 @@ export const reduxStore = configureStore({
     });
   },
 });
+
+if (!isDesktopApp()) {
+  let previous: IAuthState['current'];
+  reduxStore.subscribe(() => {
+    const current = (reduxStore.getState().auth as IAuthState).current;
+    if (current === previous) return;
+    previous = current;
+    writeTabConnection(current ? { id: current.Id, database: current.Database } : null);
+  });
+}
 
 /** Injects or overrides a reducer slice, optionally without browser persistence. */
 export function registerReducer(key: string, reducer: Reducer, options: { persist?: boolean } = {}): void {

@@ -93,11 +93,11 @@ func TestLookupRejectsCredentialsCopiedBetweenSessions(t *testing.T) {
 		t.Fatalf("create attacker session: %v", err)
 	}
 
-	var victim sessionRow
+	var victim connectionRow
 	if err := sessionDB.Where("session_hash = ?", hashToken(victimToken)).First(&victim).Error; err != nil {
 		t.Fatalf("load victim session: %v", err)
 	}
-	if err := sessionDB.Model(&sessionRow{}).
+	if err := sessionDB.Model(&connectionRow{}).
 		Where("session_hash = ?", hashToken(attackerToken)).
 		Update("encrypted_credentials", victim.EncryptedCredentials).Error; err != nil {
 		t.Fatalf("copy victim credentials: %v", err)

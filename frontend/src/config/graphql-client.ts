@@ -75,7 +75,10 @@ export const registerOnCSRFRejected = (fn: () => Promise<boolean>): void => {
     onCSRFRejectedHandler = fn;
 };
 
-type GraphQLClientTranslationKey = 'sessionExpired' | 'autoLoginSuccess' | 'autoLoginFailed';
+// extensions.reason the backend sets when the session no longer holds the tab's connection.
+const CONNECTION_NOT_FOUND_REASON = 'connection_not_found';
+
+type GraphQLClientTranslationKey = 'connectionRemoved' | 'sessionExpired' | 'autoLoginSuccess' | 'autoLoginFailed';
 type TranslatorFn = (key: GraphQLClientTranslationKey) => string;
 
 const getTranslator = (): TranslatorFn => {
@@ -133,6 +136,12 @@ const handleUnauthorized = () => {
 
 const errorLink = onError(({error, operation, forward}) => {
     if (CombinedGraphQLErrors.is(error)) {
+        if (error.errors.some(graphQLError => graphQLError.extensions?.reason === CONNECTION_NOT_FOUND_REASON)) {
+            if (!isOnRoute('/login')) {
+                redirectToLoginWithMessage('connectionRemoved');
+            }
+            return;
+        }
         if (error.errors.some(graphQLError => graphQLError.extensions?.code === 'UNAUTHENTICATED')) {
             handleUnauthorized();
             return;

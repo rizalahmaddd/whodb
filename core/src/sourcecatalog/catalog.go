@@ -341,8 +341,10 @@ type DatabaseEntry struct {
 	Extra          map[string]source.ConnectionExtraField
 	Fields         FieldVisibility
 	RequiredFields FieldRequirements
-	IsAWSManaged   bool
-	SSLModes       []source.SSLModeInfo
+	// DefaultDatabase is the database a login uses when the field is left blank.
+	DefaultDatabase string
+	IsAWSManaged    bool
+	SSLModes        []source.SSLModeInfo
 }
 
 // RegisterFamilySpec registers a source-family mapping for a connector/plugin
@@ -558,6 +560,8 @@ func buildConnectionFields(entry DatabaseEntry, traits source.TypeTraits) []sour
 			labelKey = "databaseFilePath"
 			placeholderKey = "selectOrEnterDatabasePath"
 			supportsOptions = true
+		} else if !entry.RequiredFields.Database {
+			placeholderKey = "enterDatabaseOptional"
 		}
 
 		fields = append(fields, source.ConnectionField{
@@ -567,6 +571,7 @@ func buildConnectionFields(entry DatabaseEntry, traits source.TypeTraits) []sour
 			Required:        entry.RequiredFields.Database,
 			LabelKey:        labelKey,
 			PlaceholderKey:  placeholderKey,
+			DefaultValue:    entry.DefaultDatabase,
 			SupportsOptions: supportsOptions,
 			CredentialField: source.CredentialFieldDatabase,
 		})

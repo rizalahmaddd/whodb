@@ -33,6 +33,9 @@ import { getAppName } from '@/config/features';
  * Handles missing data gracefully.
  */
 function getProfileLabel(profile: LocalLoginProfile): string {
+    if (profile.Name) {
+        return profile.Name;
+    }
     // Prefer database name if available
     if (profile.Database) {
         return profile.Type

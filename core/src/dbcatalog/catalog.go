@@ -55,8 +55,10 @@ type ConnectableDatabase struct {
 	Extra          map[string]source.ConnectionExtraField
 	Fields         FieldVisibility
 	RequiredFields FieldRequirements
-	IsAWSManaged   bool
-	SSLModes       []source.SSLModeInfo
+	// DefaultDatabase is the database a login uses when the field is left blank.
+	DefaultDatabase string
+	IsAWSManaged    bool
+	SSLModes        []source.SSLModeInfo
 }
 
 var catalog = []ConnectableDatabase{
@@ -72,8 +74,9 @@ var catalog = []ConnectableDatabase{
 			Database:   true,
 			SearchPath: true,
 		},
-		RequiredFields: FieldRequirements{Hostname: true, Username: true, Password: true, Database: true},
-		SSLModes:       sslModesFor(engine.DatabaseType_Postgres),
+		RequiredFields:  FieldRequirements{Hostname: true, Username: true, Password: true},
+		DefaultDatabase: "postgres",
+		SSLModes:        sslModesFor(engine.DatabaseType_Postgres),
 	},
 	{
 		ID:         engine.DatabaseType_MySQL,
@@ -91,7 +94,7 @@ var catalog = []ConnectableDatabase{
 			Password: true,
 			Database: true,
 		},
-		RequiredFields: FieldRequirements{Hostname: true, Username: true, Password: true, Database: true},
+		RequiredFields: FieldRequirements{Hostname: true, Username: true, Password: true},
 		SSLModes:       sslModesFor(engine.DatabaseType_MySQL),
 	},
 	{
@@ -110,7 +113,7 @@ var catalog = []ConnectableDatabase{
 			Password: true,
 			Database: true,
 		},
-		RequiredFields: FieldRequirements{Hostname: true, Username: true, Password: true, Database: true},
+		RequiredFields: FieldRequirements{Hostname: true, Username: true, Password: true},
 		SSLModes:       sslModesFor(engine.DatabaseType_MariaDB),
 	},
 	{

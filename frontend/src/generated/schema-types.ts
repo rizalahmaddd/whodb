@@ -385,9 +385,11 @@ export type Mutation = {
   ImportPreview: ImportPreview;
   ImportSQL: ImportResult;
   ImportSourceObjectFile: ImportResult;
-  LoginSource: StatusResponse;
+  LoginSource: SourceLoginResponse;
   LoginWithSourceProfile: StatusResponse;
   Logout: StatusResponse;
+  RemoveSourceConnection: StatusResponse;
+  RenameSourceConnection: StatusResponse;
   RunAIDecision: AiDecisionResponse;
   TestSourceConnection: StatusResponse;
   UpdateSettings: StatusResponse;
@@ -470,6 +472,17 @@ export type MutationLoginWithSourceProfileArgs = {
 };
 
 
+export type MutationRemoveSourceConnectionArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationRenameSourceConnectionArgs = {
+  id: Scalars['String']['input'];
+  name: Scalars['String']['input'];
+};
+
+
 export type MutationRunAiDecisionArgs = {
   input: AiDecisionInput;
 };
@@ -520,6 +533,7 @@ export type Query = {
   SettingsConfig: SettingsConfig;
   SourceColumns: Array<Column>;
   SourceColumnsBatch: Array<SourceObjectColumns>;
+  SourceConnections: Array<SourceConnection>;
   SourceContent?: Maybe<SourceContent>;
   SourceFieldConstraints: Array<SourceFieldConstraints>;
   SourceFieldOptions: Array<Scalars['String']['output']>;
@@ -696,6 +710,18 @@ export enum SourceCategory {
   Search = 'Search'
 }
 
+export type SourceConnection = {
+  __typename?: 'SourceConnection';
+  Database: Scalars['String']['output'];
+  Hostname: Scalars['String']['output'];
+  Id: Scalars['String']['output'];
+  Name: Scalars['String']['output'];
+  Port: Scalars['String']['output'];
+  SSLConfigured: Scalars['Boolean']['output'];
+  SourceType: Scalars['String']['output'];
+  Username: Scalars['String']['output'];
+};
+
 export type SourceConnectionField = {
   __typename?: 'SourceConnectionField';
   DefaultValue?: Maybe<Scalars['String']['output']>;
@@ -815,6 +841,12 @@ export type SourceLoginInput = {
   Id?: InputMaybe<Scalars['String']['input']>;
   SourceType: Scalars['String']['input'];
   Values: Array<RecordInput>;
+};
+
+export type SourceLoginResponse = {
+  __typename?: 'SourceLoginResponse';
+  ConnectionId?: Maybe<Scalars['String']['output']>;
+  Status: Scalars['Boolean']['output'];
 };
 
 export enum SourceMetadataFidelity {

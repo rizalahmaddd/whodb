@@ -18,6 +18,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/clidey/whodb/core/graph/model"
@@ -28,11 +29,20 @@ import (
 )
 
 // LoginSource persists source credentials when needed and, in browser/server
-// mode, issues an opaque HttpOnly session cookie backed by the encrypted session
-// store. It returns a successful login status response.
+// mode, adds them to the current browser session, or issues an opaque HttpOnly
+// session cookie backed by the encrypted session store when there is none.
+// credentials.ID is updated when the session already held the same connection.
 func LoginSource(ctx context.Context, credentials *source.Credentials) (*model.StatusResponse, error) {
 	values := credentials.CloneValues()
 	log.Debugf("[LoginSource] sourceType=%s, values=%d", credentials.SourceType, len(values))
+
+	// Desktop/webview clients keep the Authorization-header credential flow; the
+	// server-side session is only used for browser clients.
+	if !env.GetIsDesktopMode() && SessionStoreEnabled() {
+		if err := storeInSession(ctx, credentials); err != nil {
+			return nil, err
+		}
+	}
 
 	if credentials.CanAccessSecrets() && credentials.ID != nil && *credentials.ID != "" {
 		storedCredentials := &source.Credentials{
@@ -47,13 +57,22 @@ func LoginSource(ctx context.Context, credentials *source.Credentials) (*model.S
 		}
 	}
 
-	// Desktop/webview clients keep the Authorization-header credential flow; the
-	// server-side session cookie is only issued for browser clients.
-	if !env.GetIsDesktopMode() && SessionStoreEnabled() {
-		issueSessionCookie(ctx, credentials)
-	}
-
 	return &model.StatusResponse{Status: true}, nil
+}
+
+func storeInSession(ctx context.Context, credentials *source.Credentials) error {
+	if token, ok := verifiedSessionToken(ctx); ok {
+		id, err := AddSessionConnection(token, credentials)
+		if err == nil {
+			credentials.ID = &id
+			return nil
+		}
+		if !errors.Is(err, errSessionNotFound) {
+			return err
+		}
+	}
+	issueSessionCookie(ctx, credentials)
+	return nil
 }
 
 // issueSessionCookie mints an encrypted session for the given credentials and

@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-import { useLazyQuery } from '@apollo/client/react';
 import { LoadingPage } from './loading';
 import type { FC, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { SourceSessionDocument } from '@graphql';
 import { AuthActions } from '../store/auth';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { isDesktopApp } from '../utils/external-links';
+import { loadSessionProfiles } from '../utils/session-connections';
+import { readLastUsedConnection, readTabConnection } from '../utils/tab-connection';
 
 interface AuthSessionGuardProps {
   children: ReactNode;
@@ -47,18 +47,21 @@ interface AuthSessionGuardProps {
  *
  * The mount check itself is skipped when Redux already reports a logged-in
  * profile — this component first mounts right after the login page's own
- * `AuthActions.login()` dispatch (with the full profile — Hostname,
- * Password, etc.), and `SourceSession` only carries Id/SourceType/Database.
- * Dispatching that minimal payload here would clobber the credentials the
- * login flow just stored, breaking any later profile/database switch that
- * needs them.
+ * `AuthActions.login()` dispatch.
+ *
+ * After any login, the profile list is read back from the session, which is
+ * what marks a profile as connected and lets the switcher skip a new login.
+ *
+ * Children are keyed by connection and database: two Postgres servers produce
+ * identical query variables, so without a remount `useQuery` would keep showing
+ * the previous server's data after a switch.
  */
 export const AuthSessionGuard: FC<AuthSessionGuardProps> = ({ children }) => {
   const dispatch = useAppDispatch();
   const loggedIn = useAppSelector(state => state.auth.status === 'logged-in');
+  const current = useAppSelector(state => state.auth.current);
   const desktopApp = isDesktopApp();
   const [checking, setChecking] = useState(true);
-  const [loadSourceSession] = useLazyQuery(SourceSessionDocument, { fetchPolicy: 'no-cache' });
 
   useEffect(() => {
     if (desktopApp || loggedIn) {
@@ -67,22 +70,28 @@ export const AuthSessionGuard: FC<AuthSessionGuardProps> = ({ children }) => {
     }
 
     let mounted = true;
-    void loadSourceSession().then(({ data }) => {
+    const lastUsedId = readLastUsedConnection().id;
+    void loadSessionProfiles().then(profiles => {
       if (!mounted) {
         return;
       }
-      const session = data?.SourceSession;
-      if (!session) {
+      const connected = profiles.filter(profile => profile.Connected);
+      const tab = readTabConnection();
+      const restored = connected.find(profile => profile.Id === tab?.id);
+      const selected = restored
+        ?? connected.find(profile => profile.Id === lastUsedId)
+        ?? connected.at(-1);
+      if (!selected) {
         dispatch(AuthActions.logout());
         setChecking(false);
         return;
       }
 
-      dispatch(AuthActions.login({
-        Id: session.id ?? `session:${session.sourceType}`,
-        SourceType: session.sourceType,
-        Values: session.database ? [{ Key: 'Database', Value: session.database }] : [],
-      }));
+      dispatch(AuthActions.login(selected));
+      dispatch(AuthActions.setConnections(profiles));
+      if (restored && tab && tab.database !== restored.Database) {
+        dispatch(AuthActions.setLoginProfileDatabase({ id: restored.Id, database: tab.database }));
+      }
       setChecking(false);
     }).catch(() => {
       if (!mounted) {
@@ -96,7 +105,17 @@ export const AuthSessionGuard: FC<AuthSessionGuardProps> = ({ children }) => {
       mounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally excludes `loggedIn`; see comment above
-  }, [desktopApp, dispatch, loadSourceSession]);
+  }, [desktopApp, dispatch]);
+
+  const needsConnections = !desktopApp && current != null && current.Connected == null;
+  useEffect(() => {
+    if (!needsConnections) {
+      return;
+    }
+    loadSessionProfiles()
+      .then(profiles => { dispatch(AuthActions.setConnections(profiles)); })
+      .catch((error: unknown) => { console.error('Failed to load session connections:', error); });
+  }, [current?.Id, dispatch, needsConnections]);
 
   if (checking) {
     return (
@@ -110,5 +129,5 @@ export const AuthSessionGuard: FC<AuthSessionGuardProps> = ({ children }) => {
     return <Navigate to="/login" replace />;
   }
 
-  return children;
+  return <Fragment key={JSON.stringify([current?.Id, current?.Database])}>{children}</Fragment>;
 };

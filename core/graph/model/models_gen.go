@@ -367,6 +367,17 @@ type SortCondition struct {
 	Direction SortDirection `json:"Direction"`
 }
 
+type SourceConnection struct {
+	ID            string `json:"Id"`
+	Name          string `json:"Name"`
+	SourceType    string `json:"SourceType"`
+	Hostname      string `json:"Hostname"`
+	Port          string `json:"Port"`
+	Username      string `json:"Username"`
+	Database      string `json:"Database"`
+	SSLConfigured bool   `json:"SSLConfigured"`
+}
+
 type SourceConnectionField struct {
 	Key             string                       `json:"Key"`
 	Kind            SourceConnectionFieldKind    `json:"Kind"`
@@ -448,6 +459,11 @@ type SourceLoginInput struct {
 	SourceType  string         `json:"SourceType"`
 	Values      []*RecordInput `json:"Values"`
 	AccessToken *string        `json:"AccessToken,omitempty"`
+}
+
+type SourceLoginResponse struct {
+	Status       bool    `json:"Status"`
+	ConnectionID *string `json:"ConnectionId,omitempty"`
 }
 
 type SourceMetadataTraits struct {

@@ -18,14 +18,15 @@ import { useMutation } from '@apollo/client/react';
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from '@clidey/ux';
-import { LoginSourceDocument, LoginWithSourceProfileDocument } from '@graphql';
+import { GetHealthDocument, LoginSourceDocument, LoginWithSourceProfileDocument } from '@graphql';
 import { useAppDispatch } from '@/store/hooks';
 import type { LocalLoginProfile } from '@/store/auth';
 import { AuthActions } from '@/store/auth';
 import { DatabaseActions } from '@/store/database';
 import { updateProfileLastAccessed } from '@/components/profile-info-tooltip';
 import { InternalRoutes } from '@/config/routes';
-import { clearGraphqlStore } from '@/config/graphql-client';
+import { clearGraphqlStore, graphqlClient } from '@/config/graphql-client';
+import { connectionHeaders } from '@/utils/auth-headers';
 
 interface UseProfileSwitchOptions {
     onSuccess?: () => void;
@@ -33,10 +34,22 @@ interface UseProfileSwitchOptions {
     errorMessage?: string;
 }
 
+// Asks the server to reach the target before this tab moves to it.
+async function isConnectionHealthy(id: string, database: string): Promise<boolean> {
+    const { data } = await graphqlClient.query({
+        query: GetHealthDocument,
+        // Deduplication ignores headers, so it could return the current connection's health.
+        context: { headers: connectionHeaders(id, database), queryDeduplication: false },
+    });
+    return data?.Health.Database === 'healthy';
+}
+
 /**
  * Shared hook for switching between profiles.
  * Handles both backend-known profiles (saved/environment-defined) and local profiles.
  *
+ * Connected profiles: the browser session already holds them, so only this tab
+ * changes its selection
  * Backend-known profiles: Uses LoginWithSourceProfile mutation (AWS, config, env vars)
  * Local profiles: Uses LoginSource mutation with full credentials
  */
@@ -48,7 +61,7 @@ export const useProfileSwitch = (options?: UseProfileSwitchOptions) => {
 
     const loading = loginLoading || loginWithSourceProfileLoading;
 
-    const switchProfile = useCallback(async (profile: LocalLoginProfile, database?: string) => {
+    const switchProfile = useCallback(async (profile: LocalLoginProfile, database?: string): Promise<boolean> => {
         const targetDatabase = database ?? profile.Database;
 
         // Clear schema before switching
@@ -57,7 +70,9 @@ export const useProfileSwitch = (options?: UseProfileSwitchOptions) => {
         // Use LoginWithSourceProfile for saved/environment-defined profiles (backend knows about them)
         // Use LoginSource for local profiles (only stored in frontend)
         try {
-            const switchSucceeded = profile.Saved || profile.IsEnvironmentDefined
+            const switchSucceeded = profile.Connected
+                ? await isConnectionHealthy(profile.Id, targetDatabase)
+                : profile.Saved || profile.IsEnvironmentDefined
                 ? (await loginWithSourceProfile({
                     variables: {
                         profile: {
@@ -89,7 +104,7 @@ export const useProfileSwitch = (options?: UseProfileSwitchOptions) => {
                 const errorMsg = options?.errorMessage ?? 'Failed to switch profile';
                 toast.error(errorMsg);
                 options?.onError?.(errorMsg);
-                return;
+                return false;
             }
 
             updateProfileLastAccessed(profile.Id);
@@ -103,11 +118,13 @@ export const useProfileSwitch = (options?: UseProfileSwitchOptions) => {
                 state: {},
             });
             options?.onSuccess?.();
+            return true;
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
             const errorMsg = `${options?.errorMessage ?? 'Failed to switch profile'}: ${errorMessage}`;
             toast.error(errorMsg);
             options?.onError?.(errorMessage);
+            return false;
         }
     }, [dispatch, login, loginWithSourceProfile, navigate, options]);
 

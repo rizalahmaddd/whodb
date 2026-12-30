@@ -1,0 +1,24 @@
+query SourceConnections {
+  SourceConnections {
+    Id
+    Name
+    SourceType
+    Hostname
+    Port
+    Username
+    Database
+    SSLConfigured
+  }
+}
+
+mutation RenameSourceConnection($id: String!, $name: String!) {
+  RenameSourceConnection(id: $id, name: $name) {
+    Status
+  }
+}
+
+mutation RemoveSourceConnection($id: String!) {
+  RemoveSourceConnection(id: $id) {
+    Status
+  }
+}

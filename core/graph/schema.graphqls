@@ -390,6 +390,13 @@ input SourceLoginInput {
   AccessToken: String
 }
 
+type SourceLoginResponse {
+  Status: Boolean!
+  # The connection to select from now on. It differs from the submitted Id when
+  # the session already held the same connection.
+  ConnectionId: String
+}
+
 input SourceProfileLoginInput {
   Id: String!
   Values: [RecordInput!]
@@ -664,6 +671,18 @@ type SourceSession {
   Database: String!
 }
 
+# A connection held by the current browser session. Secrets are never included.
+type SourceConnection {
+  Id: String!
+  Name: String!
+  SourceType: String!
+  Hostname: String!
+  Port: String!
+  Username: String!
+  Database: String!
+  SSLConfigured: Boolean!
+}
+
 type SourceQuerySuggestion {
   description: String!
   category: String!
@@ -702,6 +721,8 @@ type Query {
   SourceTypes: [SourceType!]!
   SourceFieldOptions(sourceType: String!, fieldKey: String!, values: [RecordInput!]): [String!]!
   SourceSession: SourceSession
+  # Every connection the browser session can switch to.
+  SourceConnections: [SourceConnection!]!
   SourceSessionMetadata: SourceSessionMetadata
   SourceObjectCreationMetadata(parent: SourceObjectRefInput): ObjectCreationMetadata!
   SourceObjects(parent: SourceObjectRefInput, kinds: [SourceObjectKind!]): [SourceObject!]!
@@ -844,9 +865,12 @@ type AIChatDecision {
 }
 
 type Mutation {
-  LoginSource(credentials: SourceLoginInput!): StatusResponse!
+  LoginSource(credentials: SourceLoginInput!): SourceLoginResponse!
   LoginWithSourceProfile(profile: SourceProfileLoginInput!): StatusResponse!
   Logout: StatusResponse!
+  RenameSourceConnection(id: String!, name: String!): StatusResponse!
+  # Disconnects one connection; removing the last one ends the session.
+  RemoveSourceConnection(id: String!): StatusResponse!
   # Explicitly exports the authenticated connection; secrets require consent.
   ExportSourceConnection(id: String!, includeSecrets: Boolean!): [Record!]!
   TestSourceConnection(credentials: SourceLoginInput!): StatusResponse!

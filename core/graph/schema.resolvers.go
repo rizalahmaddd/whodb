@@ -34,10 +34,14 @@ import (
 )
 
 // LoginSource is the resolver for the LoginSource field.
-func (r *mutationResolver) LoginSource(ctx context.Context, credentials model.SourceLoginInput) (*model.StatusResponse, error) {
+func (r *mutationResolver) LoginSource(ctx context.Context, credentials model.SourceLoginInput) (*model.SourceLoginResponse, error) {
 	creds := sourceCredentialsFromInput(credentials)
 	mergeCurrentSourceValues(auth.GetAuthenticatedSourceCredentials(ctx), creds)
-	return performSourceLogin(ctx, creds, "")
+	response, err := performSourceLogin(ctx, creds, "")
+	if err != nil {
+		return nil, err
+	}
+	return &model.SourceLoginResponse{Status: response.Status, ConnectionID: creds.ID}, nil
 }
 
 // LoginWithSourceProfile is the resolver for the LoginWithSourceProfile field.
@@ -126,6 +130,22 @@ func (r *mutationResolver) Logout(ctx context.Context) (*model.StatusResponse, e
 	}
 
 	return resp, nil
+}
+
+// RenameSourceConnection is the resolver for the RenameSourceConnection field.
+func (r *mutationResolver) RenameSourceConnection(ctx context.Context, id string, name string) (*model.StatusResponse, error) {
+	if err := auth.RenameConnection(ctx, id, name); err != nil {
+		return nil, err
+	}
+	return &model.StatusResponse{Status: true}, nil
+}
+
+// RemoveSourceConnection is the resolver for the RemoveSourceConnection field.
+func (r *mutationResolver) RemoveSourceConnection(ctx context.Context, id string) (*model.StatusResponse, error) {
+	if err := auth.RemoveConnection(ctx, id); err != nil {
+		return nil, err
+	}
+	return &model.StatusResponse{Status: true}, nil
 }
 
 // ExportSourceConnection is the resolver for the ExportSourceConnection field.
@@ -570,6 +590,15 @@ func (r *queryResolver) SourceSession(ctx context.Context) (*model.SourceSession
 		SourceType: credentials.SourceType,
 		Database:   database,
 	}, nil
+}
+
+// SourceConnections is the resolver for the SourceConnections field.
+func (r *queryResolver) SourceConnections(ctx context.Context) ([]*model.SourceConnection, error) {
+	connections, err := auth.SessionConnections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return sourceConnectionsToModel(connections), nil
 }
 
 // SourceSessionMetadata is the resolver for the SourceSessionMetadata field.

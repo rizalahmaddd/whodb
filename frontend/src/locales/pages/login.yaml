@@ -49,6 +49,7 @@ en_US:
   selectOrEnterDatabasePath: Select or Enter Database File Path
   browseForSqliteFile: Browse for SQLite File
   enterDatabase: Enter Database
+  enterDatabaseOptional: Optional, you can choose one after login
   enterSearchPath: Enter Schema Name
   advancedButton: Advanced
   lessAdvancedButton: Less Advanced

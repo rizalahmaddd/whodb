@@ -106,6 +106,16 @@ export function supportsDatabaseFieldOptions(
 }
 
 /**
+ * Returns the database a login uses when the database field is left blank.
+ *
+ * @param databaseType Source type to inspect.
+ * @returns The default database, or an empty string when the source has none.
+ */
+export function getDefaultDatabase(databaseType: SourceTypeItem): string {
+    return findConnectionFieldByKey(databaseType, 'Database')?.DefaultValue ?? '';
+}
+
+/**
  * Attempts to translate one pasted connection string into backend-owned source form fields.
  *
  * @param databaseType Source type that owns the target form.

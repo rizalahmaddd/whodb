@@ -92,6 +92,28 @@ function withCSRFCookieFallback(headers: Record<string, string>): Record<string,
     return csrf ? { ...headers, [CSRF_HEADER_NAME]: csrf } : headers;
 }
 
+const CONNECTION_HEADER_NAME = 'X-Whodb-Connection';
+const DATABASE_HEADER_NAME = 'X-Whodb-Database';
+
+/**
+ * Builds the headers that select a connection of the browser session. An empty
+ * id leaves the choice to the server, for requests about the session itself.
+ */
+export function connectionHeaders(id: string, database = ''): Record<string, string> {
+    // Header values cannot carry arbitrary Unicode.
+    return {
+        [CONNECTION_HEADER_NAME]: encodeURIComponent(id),
+        [DATABASE_HEADER_NAME]: encodeURIComponent(database),
+    };
+}
+
+function withConnectionHeaders(headers: Record<string, string>): Record<string, string> {
+    if (authHeaderProvider || isDesktopScheme() || CONNECTION_HEADER_NAME in headers) return headers;
+    // @ts-ignore - auth state type not fully defined
+    const current = reduxStore.getState().auth?.current;
+    return current ? { ...headers, ...connectionHeaders(current.Id, current.Database) } : headers;
+}
+
 /**
  * Checks if the app is running in a desktop/webview environment
  * where cookies might not be properly supported.
@@ -190,7 +212,7 @@ export function addAuthHeader(headers: HeadersInit = {}): HeadersInit {
             ...headers,
         };
     }
-    headers = withCSRFCookieFallback(headers as Record<string, string>);
+    headers = withConnectionHeaders(withCSRFCookieFallback(headers as Record<string, string>));
     if (authHeader) {
         return {
             ...headers,
@@ -220,7 +242,7 @@ export async function addAuthHeaderAsync(headers: HeadersInit = {}): Promise<Hea
             ...headers,
         };
     }
-    headers = withCSRFCookieFallback(headers as Record<string, string>);
+    headers = withConnectionHeaders(withCSRFCookieFallback(headers as Record<string, string>));
     if (authHeader) {
         return {
             ...headers,

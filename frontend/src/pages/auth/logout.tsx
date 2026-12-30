@@ -25,6 +25,7 @@ import { Loading } from "../../components/loading";
 import { toast } from "@clidey/ux";
 import { useTranslation } from '@/hooks/use-translation';
 import { clearGraphqlStore } from "@/config/graphql-client";
+import { connectionHeaders } from "@/utils/auth-headers";
 
 export const LogoutPage: FC = () => {
   const { t } = useTranslation('pages/logout');
@@ -34,7 +35,7 @@ export const LogoutPage: FC = () => {
   useEffect(() => {
     void (async () => {
       try {
-        await logout();
+        await logout({ context: { headers: connectionHeaders('') } });
         await clearGraphqlStore();
         dispatch(AuthActions.logout());
         toast.success(t('success'));

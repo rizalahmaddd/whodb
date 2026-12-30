@@ -428,7 +428,7 @@
         "Section": "Primary",
         "Required": false,
         "LabelKey": "databaseName",
-        "PlaceholderKey": "enterDatabase",
+        "PlaceholderKey": "enterDatabaseOptional",
         "SupportsOptions": false
       },
       {
@@ -1202,7 +1202,7 @@
         "Section": "Primary",
         "Required": false,
         "LabelKey": "databaseName",
-        "PlaceholderKey": "enterDatabase",
+        "PlaceholderKey": "enterDatabaseOptional",
         "SupportsOptions": false
       },
       {
@@ -1411,9 +1411,9 @@
         "Key": "Database",
         "Kind": "Text",
         "Section": "Primary",
-        "Required": true,
+        "Required": false,
         "LabelKey": "databaseName",
-        "PlaceholderKey": "enterDatabase",
+        "PlaceholderKey": "enterDatabaseOptional",
         "SupportsOptions": false
       },
       {
@@ -1761,7 +1761,7 @@
         "Section": "Primary",
         "Required": false,
         "LabelKey": "databaseName",
-        "PlaceholderKey": "enterDatabase",
+        "PlaceholderKey": "enterDatabaseOptional",
         "SupportsOptions": false
       },
       {
@@ -1970,9 +1970,9 @@
         "Key": "Database",
         "Kind": "Text",
         "Section": "Primary",
-        "Required": true,
+        "Required": false,
         "LabelKey": "databaseName",
-        "PlaceholderKey": "enterDatabase",
+        "PlaceholderKey": "enterDatabaseOptional",
         "SupportsOptions": false
       },
       {
@@ -2315,9 +2315,10 @@
         "Key": "Database",
         "Kind": "Text",
         "Section": "Primary",
-        "Required": true,
+        "Required": false,
         "LabelKey": "databaseName",
-        "PlaceholderKey": "enterDatabase",
+        "PlaceholderKey": "enterDatabaseOptional",
+        "DefaultValue": "postgres",
         "SupportsOptions": false
       },
       {

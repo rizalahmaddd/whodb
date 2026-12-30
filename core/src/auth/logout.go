@@ -28,25 +28,28 @@ import (
 	"github.com/clidey/whodb/core/src/sourcecatalog"
 )
 
+// Logout ends the browser session, dropping every connection it holds.
 func Logout(ctx context.Context) (*model.StatusResponse, error) {
-	if creds := GetSourceCredentials(ctx); creds != nil {
-		if spec, ok := sourcecatalog.Find(creds.SourceType); ok {
-			_ = source.Invalidate(ctx, spec, creds)
-		}
-
-		// Best-effort: remove stored credentials from keyring
-		if creds.ID != nil {
-			if err := DeleteCredentials(*creds.ID); err != nil {
-				warnKeyringUnavailableOnce(err)
-			}
+	var sessionToken string
+	if r, ok := ctx.Value(common.RouterKey_Request).(*http.Request); ok {
+		sessionToken, _ = sessionTokenFromRequest(r)
+	}
+	var connections []SessionConnection
+	if sessionToken != "" {
+		var err error
+		if connections, err = ListSessionConnections(sessionToken); err != nil {
+			log.Debugf("[Logout] failed to list session connections: %v", err)
 		}
 	}
-	// Delete the server-side session (if this request carried a session cookie).
-	if r, ok := ctx.Value(common.RouterKey_Request).(*http.Request); ok {
-		if sessionToken, found := sessionTokenFromRequest(r); found {
-			if err := DeleteSession(sessionToken); err != nil {
-				log.Debugf("[Logout] failed to delete session: %v", err)
-			}
+	for _, connection := range connections {
+		releaseCredentials(ctx, connection.Credentials)
+	}
+	if len(connections) == 0 {
+		releaseCredentials(ctx, GetSourceCredentials(ctx))
+	}
+	if sessionToken != "" {
+		if err := DeleteSession(sessionToken); err != nil {
+			log.Debugf("[Logout] failed to delete session: %v", err)
 		}
 	}
 	// Clear the auth cookies. Passing a nil cookie emits no valid deletion header,
@@ -68,4 +71,20 @@ func Logout(ctx context.Context) (*model.StatusResponse, error) {
 	return &model.StatusResponse{
 		Status: true,
 	}, nil
+}
+
+// releaseCredentials closes the cached database connection and, best-effort,
+// removes the credentials from the OS keyring.
+func releaseCredentials(ctx context.Context, creds *source.Credentials) {
+	if creds == nil {
+		return
+	}
+	if spec, ok := sourcecatalog.Find(creds.SourceType); ok {
+		_ = source.Invalidate(ctx, spec, creds)
+	}
+	if creds.ID != nil {
+		if err := DeleteCredentials(*creds.ID); err != nil {
+			warnKeyringUnavailableOnce(err)
+		}
+	}
 }

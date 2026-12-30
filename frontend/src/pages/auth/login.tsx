@@ -40,7 +40,8 @@ import {InternalRoutes} from "../../config/routes";
 import {useSourceTypeItems} from "../../hooks/useSourceCatalog";
 import {useDesktopFile} from '../../hooks/useDesktop';
 import {useTranslation} from '@/hooks/use-translation';
-import {AuthActions} from "../../store/auth";
+import {AuthActions, type SourceCredentialValue} from "../../store/auth";
+import {isSecretCredentialKey} from "../../utils/credential-secrets";
 import {DatabaseActions} from "../../store/database";
 import {TourActions} from "../../store/tour";
 import {SettingsActions} from "../../store/settings";
@@ -49,7 +50,7 @@ import {isSupportedLanguage} from "@/utils/languages";
 import {HealthActions} from "../../store/health";
 import {useAppDispatch, useAppSelector} from "../../store/hooks";
 import {isDesktopApp} from '../../utils/external-links';
-import {v4 as uuidv4} from 'uuid';
+import {v4 as uuidv4, v5 as uuidv5} from 'uuid';
 import {hasCompletedOnboarding, markOnboardingComplete} from '../../utils/onboarding';
 import {DatabaseIconWithBadge} from '../../components/database-icon-with-badge';
 import { SourceAdvancedFields } from '@/components/source-advanced-fields';
@@ -65,6 +66,7 @@ import {
     sourceAdvancedDefaults,
     canSubmitCustomConnectionForm,
     canSubmitStandardConnectionForm,
+    getDefaultDatabase,
     getPromotedConnectionFieldKeys,
     supportsDatabaseFieldOptions,
     tryParseSourceConnectionString,
@@ -123,33 +125,25 @@ const EMPTY_DATABASE_TYPE: SourceTypeItem = {
 };
 
 
+const credentialIdNamespace = '5b0e3f0c-3a0d-4c39-9d3f-6a7a3c1f2b84';
+
 /**
- * Generate a consistent ID for desktop credentials based on connection details.
- * This ensures the same credentials always produce the same ID, preventing duplicate keyring entries.
- * For browser environments, returns undefined to rely on cookie-based auth.
+ * Generates the ID a login is stored under.
+ *
+ * Desktop IDs are derived from every non-secret connection value, so logging in
+ * again updates the same keyring entry while servers that differ in any value,
+ * such as the port, keep their own. Browser IDs stay random: the server matches
+ * repeated logins itself, and a guessable ID could address stored credentials.
  */
-function generateCredentialId(type: string, hostname: string, username: string, database: string): string | undefined {
-    // browser environment just uses a random ID
+function generateCredentialId(type: string, values: SourceCredentialValue[]): string {
     if (!isDesktopApp()) {
         return uuidv4();
     }
-
-    // desktop environment uses a deterministic ID based on connection details
-    const parts = [
-        'whodb',
-        type || 'unknown',
-        hostname || 'localhost',
-        username || 'default',
-        database || 'default'
-    ];
-
-    const combined = parts.join('::');
-    try {
-        const encoded = btoa(combined).replace(/[+/=]/g, '');
-        return encoded.substring(0, 16).toLowerCase();
-    } catch {
-        return uuidv4();
-    }
+    const identity = values
+        .filter(value => !isSecretCredentialKey(value.Key))
+        .map(value => [value.Key, value.Value])
+        .sort(([left], [right]) => left < right ? -1 : 1);
+    return uuidv5(JSON.stringify([type, identity]), credentialIdNamespace);
 }
 
 
@@ -328,6 +322,8 @@ export const LoginForm: FC<LoginFormProps> = ({
         toast.error(t('loginFailedWithError', { error: errorMessage }));
     }, [dispatch, t]);
 
+    const loginDatabase = database || getDefaultDatabase(databaseType);
+
     const handleSubmit = useCallback(() => {
         loginFormTouchedRef.current = true;
         trackFormSubmitted('source_login', {
@@ -349,14 +345,12 @@ export const LoginForm: FC<LoginFormProps> = ({
         }
         setError(undefined);
 
-        // Generate ID only for desktop apps, using consistent ID for same credentials
-        const credentialId = generateCredentialId(databaseType.id, hostName, username, database);
-
-        const values = buildSourceValues(hostName, database, username, password, advancedForm);
+        const values = buildSourceValues(hostName, loginDatabase, username, password, advancedForm);
+        const credentialId = generateCredentialId(databaseType.id, values);
         const credentials = {
             Id: credentialId,
             SourceType: databaseType.id,
-            Values: buildRecordInputs(hostName, database, username, password, advancedForm),
+            Values: buildRecordInputs(hostName, loginDatabase, username, password, advancedForm),
         };
 
         void (async () => {
@@ -378,7 +372,7 @@ export const LoginForm: FC<LoginFormProps> = ({
                 }
 
                 const sslMode = advancedForm[SSL_KEYS.MODE];
-                const profileData = createProfilePayload(credentialId, databaseType.id, values, {
+                const profileData = createProfilePayload(data.LoginSource.ConnectionId ?? credentialId, databaseType.id, values, {
                     SSLConfigured: sslMode != null && sslMode !== 'disabled' && sslMode !== '',
                 });
 
@@ -412,7 +406,7 @@ export const LoginForm: FC<LoginFormProps> = ({
                 handleLoginError(error);
             }
         })();
-    }, [advancedForm, database, databaseType, dispatch, handleLoginError, hostName, login, markFirstLoginComplete, navigate, onLoginSuccess, password, searchParams, setSearchParams, t, username]);
+    }, [advancedForm, database, databaseType, dispatch, handleLoginError, loginDatabase, hostName, login, markFirstLoginComplete, navigate, onLoginSuccess, password, searchParams, setSearchParams, t, username]);
 
     const handleTestConnection = useCallback(() => {
         setTestResult(undefined);
@@ -423,7 +417,7 @@ export const LoginForm: FC<LoginFormProps> = ({
             ...loginAnalyticsPropsRef.current,
             database_type: databaseType.id || 'unknown',
         });
-        const values = buildRecordInputs(hostName, database, username, password, advancedForm);
+        const values = buildRecordInputs(hostName, loginDatabase, username, password, advancedForm);
         void (async () => {
             try {
                 const { data } = await testConnection({
@@ -452,7 +446,7 @@ export const LoginForm: FC<LoginFormProps> = ({
                 setTestResult({ status: 'error', message: t('testConnectionFailed', { error: e?.message ?? '' }) });
             }
         })();
-    }, [advancedForm, database, databaseType.id, hostName, password, testConnection, t, username]);
+    }, [advancedForm, databaseType.id, hostName, loginDatabase, password, testConnection, t, username]);
 
     const handleLoginWithSourceProfileSubmit = useCallback((overrideProfileId?: string) => {
         const profileId = overrideProfileId ?? selectedAvailableProfile;

@@ -94,11 +94,18 @@ export async function fetchSourceSession(page) {
             .find(row => row.startsWith('whodb_csrf='));
         const csrf = csrfMatch ? decodeURIComponent(csrfMatch.slice('whodb_csrf='.length)) : null;
 
+        // The active connection and database belong to the tab, which names them in headers.
+        const tab = JSON.parse(sessionStorage.getItem('whodb.tab-connection') ?? 'null');
+
         const response = await fetch('/api/query', {
             method: 'POST',
             credentials: 'include',
             headers: {
                 'Content-Type': 'application/json',
+                ...(tab ? {
+                    'X-Whodb-Connection': encodeURIComponent(tab.id),
+                    'X-Whodb-Database': encodeURIComponent(tab.database),
+                } : {}),
                 ...(csrf ? { 'X-Csrf-Token': csrf } : {}),
             },
             body: JSON.stringify({

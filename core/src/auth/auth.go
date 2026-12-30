@@ -23,6 +23,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -39,10 +40,21 @@ type AuthKey string
 type authenticatedSourceKey struct{}
 type csrfFailedKey struct{}
 type authenticationUnavailableKey struct{}
+type connectionMissingKey struct{}
+type sessionTokenKey struct{}
 
 const (
 	AuthKey_Token  AuthKey = "Token"
 	AuthKey_Source AuthKey = "SourceCredentials"
+)
+
+const (
+	// connectionHeaderName selects which connection of the session a request uses.
+	// Each browser tab sends its own, so switching in one tab never affects another.
+	connectionHeaderName = "X-Whodb-Connection"
+	// databaseHeaderName selects a database on that connection. Both values are
+	// percent-encoded, because header values cannot carry arbitrary Unicode.
+	databaseHeaderName = "X-Whodb-Database"
 )
 
 const maxRequestBodySize = 1024 * 1024      // Limit request body size to 1MB
@@ -267,8 +279,14 @@ func serveWithoutSourceCredentials(w http.ResponseWriter, r *http.Request, next 
 // immediately when their CSRF token is invalid.
 func serveWithSessionCookie(w http.ResponseWriter, r *http.Request, next http.Handler, sessionToken string, deferGraphQLCSRF bool) bool {
 	ttl := sessionTTL()
-	credentials, csrfHash, needsRefresh, err := LookupSession(sessionToken, ttl)
+	connectionID, database, err := requestedConnection(r)
 	if err != nil {
+		http.Error(w, "Bad Request", http.StatusBadRequest)
+		return true
+	}
+	credentials, csrfHash, needsRefresh, err := LookupSessionConnection(sessionToken, connectionID, ttl)
+	connectionMissing := errors.Is(err, errConnectionNotFound)
+	if err != nil && !connectionMissing {
 		// Only clear the cookies when the session is genuinely gone (expired,
 		// never existed, or undecryptable). Any other error (e.g. a transient
 		// SQLite busy/IO error from the session store) leaves the cookie intact
@@ -283,8 +301,19 @@ func serveWithSessionCookie(w http.ResponseWriter, r *http.Request, next http.Ha
 		}
 		return false
 	}
-	if env.DisableCredentialForm && (credentials == nil || !credentials.PreconfiguredProfile) {
+	if connectionMissing && !deferGraphQLCSRF {
 		return false
+	}
+	if env.DisableCredentialForm && !connectionMissing && (credentials == nil || !credentials.PreconfiguredProfile) {
+		return false
+	}
+	if credentials != nil && database != "" && database != credentials.Values["Database"] {
+		values, mergeErr := MergeSourceProfileValues(credentials.SourceType, credentials.Values, map[string]string{"Database": database})
+		if mergeErr != nil {
+			http.Error(w, "Bad Request", http.StatusBadRequest)
+			return true
+		}
+		credentials.Values = values
 	}
 
 	csrfFailed := false
@@ -305,11 +334,34 @@ func serveWithSessionCookie(w http.ResponseWriter, r *http.Request, next http.Ha
 		}
 	}
 
-	ctx := context.WithValue(r.Context(), AuthKey_Source, credentials)
-	ctx = context.WithValue(ctx, authenticatedSourceKey{}, true)
+	ctx := context.WithValue(r.Context(), sessionTokenKey{}, sessionToken)
 	ctx = context.WithValue(ctx, csrfFailedKey{}, csrfFailed)
+	if connectionMissing {
+		ctx = context.WithValue(ctx, connectionMissingKey{}, true)
+	} else {
+		ctx = context.WithValue(ctx, AuthKey_Source, credentials)
+		ctx = context.WithValue(ctx, authenticatedSourceKey{}, true)
+	}
 	next.ServeHTTP(w, r.WithContext(ctx))
 	return true
+}
+
+func requestedConnection(r *http.Request) (connectionID, database string, err error) {
+	if connectionID, err = url.PathUnescape(r.Header.Get(connectionHeaderName)); err != nil {
+		return "", "", err
+	}
+	database, err = url.PathUnescape(r.Header.Get(databaseHeaderName))
+	return connectionID, database, err
+}
+
+// verifiedSessionToken returns the session token of a request whose session is
+// live and whose CSRF check passed.
+func verifiedSessionToken(ctx context.Context) (string, bool) {
+	if failed, _ := ctx.Value(csrfFailedKey{}).(bool); failed {
+		return "", false
+	}
+	token, ok := ctx.Value(sessionTokenKey{}).(string)
+	return token, ok
 }
 
 // authBypassFn, if set, is called before CE credential authentication.

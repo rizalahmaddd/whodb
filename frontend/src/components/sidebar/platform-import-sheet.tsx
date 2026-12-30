@@ -35,6 +35,7 @@ import { countBucket, frontendAnalyticsErrorCode, trackPlatformFunnel } from "@/
 import { useTranslation } from "@/hooks/use-translation";
 import { useAppSelector } from "@/store/hooks";
 import { buildImportConnection, buildPlatformImportLandingUrl, PLATFORM_URL, type PlatformFunnelTrigger, postConnectionsToPlatform } from "@/utils/platform-funnel";
+import { connectionHeaders } from "@/utils/auth-headers";
 import { ph } from "@/utils/privacy";
 
 /** Props for the platform import sheet. */
@@ -115,13 +116,15 @@ export const PlatformImportSheet: FC<PlatformImportSheetProps> = ({ open, onOpen
         setError(false);
         try {
             const connections = await Promise.all(selectedProfiles.map(async profile => {
-                if (profile.Id !== currentProfileId) {
+                const exportable = profile.Id === currentProfileId || (profile.Connected && !profile.Saved);
+                if (!exportable) {
                     return buildImportConnection(profile, sendCredentials);
                 }
                 const { data } = await client.mutate({
                     mutation: ExportSourceConnectionDocument,
                     variables: { id: profile.Id, includeSecrets: sendCredentials },
                     fetchPolicy: "no-cache",
+                    ...(profile.Connected ? { context: { headers: connectionHeaders(profile.Id, profile.Database) } } : {}),
                 });
                 if (!data?.ExportSourceConnection) {
                     throw new Error("Connection export failed");

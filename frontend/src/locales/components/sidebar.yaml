@@ -9,6 +9,10 @@ en_US:
   profile: Profile
   searchProfile: Search Profile...
   addAnotherProfile: Add Another Profile
+  renameProfile: Rename Profile
+  renameProfileDescription: "Give this connection a name you can recognize. Leave it empty to use the default label."
+  profileName: Profile name
+  renameFailed: "Couldn't rename this profile: {error}"
   searchDatabase: Search Database...
   schema: Schema
   selectSchema: Select Schema

@@ -531,7 +531,7 @@ func setupMiddlewares(router *chi.Mux, additionalMiddlewares []func(http.Handler
 			AllowedOrigins:   allowedOrigins,
 			AllowOriginFunc:  allowOriginFunc,
 			AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-			AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Csrf-Token"},
+			AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Csrf-Token", "X-Whodb-Connection", "X-Whodb-Database"},
 			ExposedHeaders:   []string{},
 			AllowCredentials: allowCredentials,
 			MaxAge:           300,

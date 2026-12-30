@@ -44,6 +44,14 @@ export interface LocalLoginProfile extends SourceLoginPayload {
   Username: string;
   Password: string;
   Advanced: SourceCredentialValue[];
+  /** Name the user gave the connection, shown instead of the generated label. */
+  Name?: string;
+  /**
+   * Whether the browser session holds this connection, so switching to it needs
+   * no login. False for preconfigured profiles not opened yet; undefined when the
+   * session has not been read, or does not exist as in the desktop app.
+   */
+  Connected?: boolean;
 }
 
 export type SSLStatus = {
@@ -94,7 +102,8 @@ function buildValues(valuesMap: Record<string, string>, advanced: SourceCredenti
   return values.concat(advanced);
 }
 
-function normalizeProfile(payload: SourceLoginPayload | LocalLoginProfile): LocalLoginProfile {
+/** Builds a stored profile from a login payload. */
+export function normalizeProfile(payload: SourceLoginPayload | LocalLoginProfile): LocalLoginProfile {
   if ("Type" in payload && "Advanced" in payload) {
     return payload;
   }
@@ -114,6 +123,13 @@ function normalizeProfile(payload: SourceLoginPayload | LocalLoginProfile): Loca
   };
 }
 
+/** Returns the profile with another database selected. */
+export function withDatabase(profile: LocalLoginProfile, database: string): LocalLoginProfile {
+  const valuesMap = mapValues(profile.Values);
+  valuesMap.Database = database;
+  return { ...profile, Database: database, Values: buildValues(valuesMap, profile.Advanced) };
+}
+
 export const authSlice = createSlice({
   name: 'auth',
   initialState,
@@ -130,6 +146,23 @@ export const authSlice = createSlice({
       }
 
       state.status = "logged-in";
+    },
+    setConnections: (state, action: PayloadAction<LocalLoginProfile[]>) => {
+      state.profiles = action.payload.map(incoming => {
+        const existing = state.profiles.find(profile => profile.Id === incoming.Id);
+        // Keep the known profile: its Database is this tab's own selection.
+        return existing ? { ...existing, Name: incoming.Name, Connected: incoming.Connected } : incoming;
+      });
+      state.current = state.profiles.find(profile => profile.Id === state.current?.Id) ?? state.current;
+    },
+    rename: (state, action: PayloadAction<{id: string, name: string}>) => {
+      const profile = state.profiles.find(candidate => candidate.Id === action.payload.id);
+      if (profile) {
+        profile.Name = action.payload.name;
+      }
+      if (state.current?.Id === action.payload.id) {
+        state.current.Name = action.payload.name;
+      }
     },
     switch: (state, action: PayloadAction<{id: string}>) => {
       state.current = state.profiles.find(profile => profile.Id === action.payload.id);
@@ -151,21 +184,15 @@ export const authSlice = createSlice({
       state.sslStatus = action.payload;
     },
     setLoginProfileDatabase: (state, action: PayloadAction<{ id: string, database: string }>) => {
-      const profile = state.profiles.find(candidate => candidate.Id === action.payload.id);
+      const index = state.profiles.findIndex(candidate => candidate.Id === action.payload.id);
+      const profile = state.profiles[index];
       if (profile == null) {
         return;
       }
 
-      const valuesMap = mapValues(profile.Values);
-      valuesMap.Database = action.payload.database;
-      const values = buildValues(valuesMap, profile.Advanced);
-
-      profile.Database = action.payload.database;
-      profile.Values = values;
-
+      state.profiles[index] = withDatabase(profile, action.payload.database);
       if (state.current?.Id === profile.Id) {
-        state.current.Database = action.payload.database;
-        state.current.Values = values;
+        state.current = withDatabase(state.current, action.payload.database);
       }
     },
     setEmbedded: (state, action: PayloadAction<boolean>) => {

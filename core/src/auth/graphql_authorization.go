@@ -88,6 +88,11 @@ func authorizeGraphQLOperation(ctx context.Context) *gqlerror.Error {
 		err.Extensions["reason"] = CSRFTokenRequiredReason
 		return err
 	}
+	if missing, _ := ctx.Value(connectionMissingKey{}).(bool); missing {
+		err := newGraphQLAuthorizationError("UNAUTHENTICATED", "source connection is not part of this session")
+		err.Extensions["reason"] = ConnectionNotFoundReason
+		return err
+	}
 	if GetAuthenticatedSourceCredentials(ctx) == nil {
 		return newGraphQLAuthorizationError("UNAUTHENTICATED", "authentication required")
 	}
@@ -148,6 +153,11 @@ func sourceFieldOptionsArePublic(args map[string]any) bool {
 // when an authenticated request lacks a valid CSRF token. Clients use it to refresh their session
 // token and retry; editions that run their own authorization step must set the same value.
 const CSRFTokenRequiredReason = "csrf_token_required" // #nosec G101 -- error reason label, not a credential.
+
+// ConnectionNotFoundReason is the extensions.reason value when the session is valid
+// but does not hold the connection the request selected, for example because
+// another tab removed it.
+const ConnectionNotFoundReason = "connection_not_found"
 
 func newGraphQLAuthorizationError(code, message string) *gqlerror.Error {
 	err := gqlerror.Errorf("%s", message)

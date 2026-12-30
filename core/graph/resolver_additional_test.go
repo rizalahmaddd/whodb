@@ -243,8 +243,9 @@ func TestQuerySourceTypesMapsCatalogEntries(t *testing.T) {
 	if fieldByKey["Hostname"] == nil || !fieldByKey["Hostname"].Required {
 		t.Fatalf("expected Hostname connection field to be mapped, got %#v", postgres.ConnectionFields)
 	}
-	if fieldByKey["Database"] == nil || !fieldByKey["Database"].Required {
-		t.Fatalf("expected Database connection field to be required, got %#v", postgres.ConnectionFields)
+	database := fieldByKey["Database"]
+	if database == nil || database.Required || database.DefaultValue == nil || *database.DefaultValue != "postgres" {
+		t.Fatalf("expected Database connection field to be optional and default to postgres, got %#v", database)
 	}
 	if len(postgres.SSLModes) == 0 {
 		t.Fatal("expected postgres SSL modes to be exposed")
