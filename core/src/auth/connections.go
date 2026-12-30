@@ -18,13 +18,19 @@ package auth
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/clidey/whodb/core/src/common"
 	"github.com/clidey/whodb/core/src/env"
+	"github.com/clidey/whodb/core/src/source"
+	"github.com/clidey/whodb/core/src/sourcecatalog"
 )
 
 const maxConnectionNameLength = 100
@@ -63,6 +69,60 @@ func RenameConnection(ctx context.Context, id, name string) error {
 		return errors.New("connection name is too long")
 	}
 	return RenameSessionConnection(token, id, name)
+}
+
+// SetConnectionReadOnly locks or unlocks a connection of the current browser
+// session. A locked connection keeps its lock when the user logs in to it again.
+func SetConnectionReadOnly(ctx context.Context, id string, readOnly bool) error {
+	token, ok := verifiedSessionToken(ctx)
+	if !ok {
+		return errBrowserSessionRequired
+	}
+	connection, err := FindConnection(ctx, id, "")
+	if err != nil {
+		return err
+	}
+	spec, ok := sourcecatalog.Find(connection.Credentials.SourceType)
+	if readOnly && (!ok || !spec.Traits.Query.SupportsReadOnlyExecution) {
+		return errors.New("this source type cannot be locked as read-only")
+	}
+	return LockSessionConnection(token, id, readOnly)
+}
+
+// FindConnection returns a connection of the current browser session, pointed
+// at the given database unless that is empty.
+func FindConnection(ctx context.Context, id, database string) (*SessionConnection, error) {
+	connections, err := SessionConnections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range connections {
+		connection := &connections[i]
+		if connection.ID != id {
+			continue
+		}
+		if database != "" && database != connection.Credentials.Values["Database"] {
+			values, err := MergeSourceProfileValues(connection.Credentials.SourceType, connection.Credentials.Values, map[string]string{"Database": database})
+			if err != nil {
+				return nil, err
+			}
+			connection.Credentials.Values = values
+		}
+		return connection, nil
+	}
+	return nil, errConnectionNotFound
+}
+
+// ConnectionAccess identifies the login behind credentials, whatever database
+// they point at and without revealing their values.
+func ConnectionAccess(credentials *source.Credentials) string {
+	values := publicValues(credentials)
+	delete(values, "Database")
+	digest := sha256.New()
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		_, _ = digest.Write([]byte(key + "\x00" + values[key] + "\x00"))
+	}
+	return credentials.SourceType + ":" + hex.EncodeToString(digest.Sum(nil))
 }
 
 // RemoveConnection disconnects one connection from the current browser session,

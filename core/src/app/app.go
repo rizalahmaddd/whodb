@@ -37,6 +37,7 @@ import (
 	"github.com/clidey/whodb/core/src/analytics"
 	"github.com/clidey/whodb/core/src/auditlog"
 	"github.com/clidey/whodb/core/src/auth"
+	"github.com/clidey/whodb/core/src/dbsync/jobs"
 	"github.com/clidey/whodb/core/src/engine"
 	"github.com/clidey/whodb/core/src/env"
 	"github.com/clidey/whodb/core/src/log"
@@ -254,6 +255,7 @@ func Run(config AppConfig, staticFiles embed.FS) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
+	jobs.CloseShared()
 	for _, hook := range config.OnShutdown {
 		hook(ctx)
 	}

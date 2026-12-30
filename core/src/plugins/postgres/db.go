@@ -31,6 +31,7 @@ import (
 	"github.com/clidey/whodb/core/src/engine"
 	"github.com/clidey/whodb/core/src/log"
 	"github.com/clidey/whodb/core/src/plugins"
+	gorm_plugin "github.com/clidey/whodb/core/src/plugins/gorm"
 	"github.com/clidey/whodb/core/src/sourcedial"
 )
 
@@ -39,62 +40,18 @@ func (p *PostgresPlugin) DB(config *engine.PluginConfig) (*gorm.DB, error) {
 }
 
 func (p *PostgresPlugin) openDB(config *engine.PluginConfig, multiStatement bool) (*gorm.DB, error) {
-	connectionInput, err := p.ParseConnectionConfig(config)
+	pgxConfig, connectionInput, err := p.connectionConfig(config)
 	if err != nil {
 		return nil, err
 	}
-
-	pgxConfig, err := pgx.ParseConfig("")
-	if err != nil {
-		log.WithError(err).WithFields(map[string]any{
-			"hostname": connectionInput.Hostname,
-			"port":     connectionInput.Port,
-			"database": connectionInput.Database,
-			"username": connectionInput.Username,
-		}).Error("Failed to parse PostgreSQL configuration")
-		return nil, err
-	}
-
-	pgxConfig.Host = connectionInput.Hostname
-	pgxConfig.Port = uint16(connectionInput.Port) // #nosec G115 -- explicit ports are range-checked by ParseConnectionConfig.
-	pgxConfig.User = connectionInput.Username
-	pgxConfig.Password = connectionInput.Password
-	pgxConfig.Database = connectionInput.Database
-	pgxConfig.ConnectTimeout = time.Duration(connectionInput.ConnectionTimeout) * time.Second
-	// pgx dials each address it resolved for the host, so a registered dialer
-	// sees the real destination of every connection.
-	if dial := sourcedial.Dialer(); dial != nil {
-		pgxConfig.DialFunc = pgconn.DialFunc(dial)
-	}
-
 	// Use simpler protocol for multi-statement SQL scripts
 	if multiStatement {
 		pgxConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
 	}
 
-	// Configure SSL/TLS
 	sslMode := "disabled"
 	if connectionInput.SSLConfig != nil && connectionInput.SSLConfig.IsEnabled() {
 		sslMode = string(connectionInput.SSLConfig.Mode)
-		tlsConfig, err := ssl.BuildTLSConfig(connectionInput.SSLConfig, connectionInput.Hostname)
-		if err != nil {
-			log.WithError(err).WithFields(map[string]any{
-				"hostname": connectionInput.Hostname,
-				"sslMode":  connectionInput.SSLConfig.Mode,
-			}).Error("Failed to build TLS configuration for PostgreSQL")
-			return nil, err
-		}
-		pgxConfig.TLSConfig = tlsConfig
-	}
-
-	if connectionInput.ExtraOptions != nil || connectionInput.SearchPath != "" {
-		if pgxConfig.RuntimeParams == nil {
-			pgxConfig.RuntimeParams = make(map[string]string)
-		}
-		maps.Copy(pgxConfig.RuntimeParams, connectionInput.ExtraOptions)
-		if connectionInput.SearchPath != "" {
-			pgxConfig.RuntimeParams["search_path"] = connectionInput.SearchPath
-		}
 	}
 
 	l := log.WithFields(map[string]any{
@@ -117,4 +74,60 @@ func (p *PostgresPlugin) openDB(config *engine.PluginConfig, multiStatement bool
 	}
 
 	return db, nil
+}
+
+// connectionConfig builds the driver configuration shared by every connection.
+func (p *PostgresPlugin) connectionConfig(config *engine.PluginConfig) (*pgx.ConnConfig, *gorm_plugin.ConnectionInput, error) {
+	connectionInput, err := p.ParseConnectionConfig(config)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	pgxConfig, err := pgx.ParseConfig("")
+	if err != nil {
+		log.WithError(err).WithFields(map[string]any{
+			"hostname": connectionInput.Hostname,
+			"port":     connectionInput.Port,
+			"database": connectionInput.Database,
+			"username": connectionInput.Username,
+		}).Error("Failed to parse PostgreSQL configuration")
+		return nil, nil, err
+	}
+
+	pgxConfig.Host = connectionInput.Hostname
+	pgxConfig.Port = uint16(connectionInput.Port) // #nosec G115 -- explicit ports are range-checked by ParseConnectionConfig.
+	pgxConfig.User = connectionInput.Username
+	pgxConfig.Password = connectionInput.Password
+	pgxConfig.Database = connectionInput.Database
+	pgxConfig.ConnectTimeout = time.Duration(connectionInput.ConnectionTimeout) * time.Second
+	// pgx dials each address it resolved for the host, so a registered dialer
+	// sees the real destination of every connection.
+	if dial := sourcedial.Dialer(); dial != nil {
+		pgxConfig.DialFunc = pgconn.DialFunc(dial)
+	}
+
+	// Configure SSL/TLS
+	if connectionInput.SSLConfig != nil && connectionInput.SSLConfig.IsEnabled() {
+		tlsConfig, err := ssl.BuildTLSConfig(connectionInput.SSLConfig, connectionInput.Hostname)
+		if err != nil {
+			log.WithError(err).WithFields(map[string]any{
+				"hostname": connectionInput.Hostname,
+				"sslMode":  connectionInput.SSLConfig.Mode,
+			}).Error("Failed to build TLS configuration for PostgreSQL")
+			return nil, nil, err
+		}
+		pgxConfig.TLSConfig = tlsConfig
+	}
+
+	if connectionInput.ExtraOptions != nil || connectionInput.SearchPath != "" {
+		if pgxConfig.RuntimeParams == nil {
+			pgxConfig.RuntimeParams = make(map[string]string)
+		}
+		maps.Copy(pgxConfig.RuntimeParams, connectionInput.ExtraOptions)
+		if connectionInput.SearchPath != "" {
+			pgxConfig.RuntimeParams["search_path"] = connectionInput.SearchPath
+		}
+	}
+
+	return pgxConfig, connectionInput, nil
 }

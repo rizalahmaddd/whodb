@@ -395,3 +395,47 @@ func TestSessionConnectionsHidesManualOnesWhenFormDisabled(t *testing.T) {
 		t.Fatalf("got %+v, err %v", connections, err)
 	}
 }
+
+func TestLockSurvivesLoginAndDatabaseSwitch(t *testing.T) {
+	token, csrf := newTwoConnectionSession(t)
+	headers := map[string]string{connectionHeaderName: "a", databaseHeaderName: "other"}
+	serveSession(t, "/api/query", token, csrf, headers, func(_ http.ResponseWriter, r *http.Request) {
+		if err := SetConnectionReadOnly(r.Context(), "missing", true); err == nil {
+			t.Error("locked a connection the session does not have")
+		}
+		if err := SetConnectionReadOnly(r.Context(), "a", true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoginSource(r.Context(), postgresCredentials("again", "a.internal")); err != nil {
+			t.Fatal(err)
+		}
+		other, err := FindConnection(r.Context(), "a", "other")
+		if err != nil || !other.Credentials.ReadOnly || other.Credentials.Values["Database"] != "other" {
+			t.Errorf("the lock must hold for every database: %+v %v", other, err)
+		}
+	})
+	for _, path := range []string{"/api/query", "/api/export"} {
+		serveSession(t, path, token, csrf, headers, func(_ http.ResponseWriter, r *http.Request) {
+			if got := GetSourceCredentials(r.Context()); got == nil || !got.ReadOnly {
+				t.Errorf("%s: the request ignores the lock", path)
+			}
+		})
+	}
+	serveSession(t, "/api/query", token, csrf, map[string]string{connectionHeaderName: "b"}, func(_ http.ResponseWriter, r *http.Request) {
+		if GetSourceCredentials(r.Context()).ReadOnly {
+			t.Error("the lock leaked to another connection")
+		}
+	})
+}
+
+func TestConnectionAccessIgnoresPasswordAndDatabase(t *testing.T) {
+	first, second := postgresCredentials("a", "a.internal"), postgresCredentials("b", "a.internal")
+	second.Values["Password"], second.Values["Database"] = "other", "other"
+	if ConnectionAccess(first) != ConnectionAccess(second) {
+		t.Error("the same login must match")
+	}
+	second.Values["Username"] = "someone"
+	if ConnectionAccess(first) == ConnectionAccess(second) {
+		t.Error("another user must not match")
+	}
+}

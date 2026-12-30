@@ -358,7 +358,10 @@ type QueryTraits struct {
 	// engine setting); sources that have none leave this false and rely on
 	// statement classification alone.
 	SupportsReadOnlyExecution bool
-	ExplainMode               QueryExplainMode
+	// SupportsSync reports whether structure and data can be compared with and
+	// written to another database of the same type.
+	SupportsSync bool
+	ExplainMode  QueryExplainMode
 	// SequentialPaginationOnly reports whether row pagination is restricted to
 	// sequential Next/Prev navigation. Sources using keyset/cursor-based
 	// pagination internally (e.g. because their backend rejects OFFSET) set
@@ -491,6 +494,9 @@ type Credentials struct {
 	// UserSupplied marks values supplied by the client for this session. Older
 	// sessions lack this proof of origin and require a fresh login for export.
 	UserSupplied bool `json:"UserSupplied,omitempty"`
+	// ReadOnly refuses every write through this connection. It comes from the
+	// session's own record, not from the stored credentials.
+	ReadOnly bool `json:"-"`
 }
 
 // CanAccessSecrets permits credential-sensitive operations only for a direct

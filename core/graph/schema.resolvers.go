@@ -140,6 +140,46 @@ func (r *mutationResolver) RenameSourceConnection(ctx context.Context, id string
 	return &model.StatusResponse{Status: true}, nil
 }
 
+// SetSourceConnectionReadOnly is the resolver for the SetSourceConnectionReadOnly field.
+func (r *mutationResolver) SetSourceConnectionReadOnly(ctx context.Context, id string, readOnly bool) (*model.StatusResponse, error) {
+	return setSourceConnectionReadOnly(ctx, id, readOnly)
+}
+
+// StartSourceSync is the resolver for the StartSourceSync field.
+func (r *mutationResolver) StartSourceSync(ctx context.Context, from model.SourceSyncSideInput, to model.SourceSyncSideInput, request model.SourceSyncRequestInput, confirmation *string) (*model.SourceSyncJob, error) {
+	return startSourceSync(ctx, from, to, request, confirmation)
+}
+
+// WriteSourceSync is the resolver for the WriteSourceSync field.
+func (r *mutationResolver) WriteSourceSync(ctx context.Context, id string, options model.SourceSyncOptionsInput, confirmation *string) (*model.SourceSyncJob, error) {
+	return writeSourceSync(ctx, id, options, confirmation)
+}
+
+// StopSourceSync is the resolver for the StopSourceSync field.
+func (r *mutationResolver) StopSourceSync(ctx context.Context, id string) (*model.SourceSyncJob, error) {
+	return stopSourceSync(ctx, id)
+}
+
+// ResumeSourceSync is the resolver for the ResumeSourceSync field.
+func (r *mutationResolver) ResumeSourceSync(ctx context.Context, id string) (*model.SourceSyncJob, error) {
+	return resumeSourceSync(ctx, id)
+}
+
+// DeleteSourceSync is the resolver for the DeleteSourceSync field.
+func (r *mutationResolver) DeleteSourceSync(ctx context.Context, id string) (*model.StatusResponse, error) {
+	return deleteSourceSync(ctx, id)
+}
+
+// SaveSourceSyncProfile is the resolver for the SaveSourceSyncProfile field.
+func (r *mutationResolver) SaveSourceSyncProfile(ctx context.Context, from model.SourceSyncSideInput, to model.SourceSyncSideInput, name string, setup string) (*model.SourceSyncProfile, error) {
+	return saveSourceSyncProfile(ctx, from, to, name, setup)
+}
+
+// DeleteSourceSyncProfile is the resolver for the DeleteSourceSyncProfile field.
+func (r *mutationResolver) DeleteSourceSyncProfile(ctx context.Context, id string) (*model.StatusResponse, error) {
+	return deleteSourceSyncProfile(ctx, id)
+}
+
 // RemoveSourceConnection is the resolver for the RemoveSourceConnection field.
 func (r *mutationResolver) RemoveSourceConnection(ctx context.Context, id string) (*model.StatusResponse, error) {
 	if err := auth.RemoveConnection(ctx, id); err != nil {
@@ -599,6 +639,46 @@ func (r *queryResolver) SourceConnections(ctx context.Context) ([]*model.SourceC
 		return nil, err
 	}
 	return sourceConnectionsToModel(connections), nil
+}
+
+// SourceSyncDifferences is the resolver for the SourceSyncDifferences field.
+func (r *queryResolver) SourceSyncDifferences(ctx context.Context, from model.SourceSyncSideInput, to model.SourceSyncSideInput) ([]*model.SourceSyncDifference, error) {
+	return sourceSyncDifferences(ctx, from, to)
+}
+
+// SourceSyncPlan is the resolver for the SourceSyncPlan field.
+func (r *queryResolver) SourceSyncPlan(ctx context.Context, from model.SourceSyncSideInput, to model.SourceSyncSideInput, items []string, copyTables []string) (*model.SourceSyncPlan, error) {
+	return sourceSyncPlan(ctx, from, to, items, copyTables)
+}
+
+// SourceSyncTables is the resolver for the SourceSyncTables field.
+func (r *queryResolver) SourceSyncTables(ctx context.Context, from model.SourceSyncSideInput, to model.SourceSyncSideInput) ([]*model.SourceSyncTable, error) {
+	return sourceSyncTables(ctx, from, to)
+}
+
+// SourceSyncJobs is the resolver for the SourceSyncJobs field.
+func (r *queryResolver) SourceSyncJobs(ctx context.Context) ([]*model.SourceSyncJob, error) {
+	return sourceSyncJobs(ctx)
+}
+
+// SourceSyncJob is the resolver for the SourceSyncJob field.
+func (r *queryResolver) SourceSyncJob(ctx context.Context, id string) (*model.SourceSyncJob, error) {
+	return sourceSyncJob(ctx, id)
+}
+
+// SourceSyncRowDifferences is the resolver for the SourceSyncRowDifferences field.
+func (r *queryResolver) SourceSyncRowDifferences(ctx context.Context, id string, table int, afterChunk *string) (*model.SourceSyncRowPage, error) {
+	return sourceSyncRowDifferences(ctx, id, table, afterChunk)
+}
+
+// SourceSyncQuery is the resolver for the SourceSyncQuery field.
+func (r *queryResolver) SourceSyncQuery(ctx context.Context, from model.SourceSyncSideInput, to model.SourceSyncSideInput, query string) (*model.SourceSyncQueryResult, error) {
+	return sourceSyncQuery(ctx, from, to, query)
+}
+
+// SourceSyncProfiles is the resolver for the SourceSyncProfiles field.
+func (r *queryResolver) SourceSyncProfiles(ctx context.Context) ([]*model.SourceSyncProfile, error) {
+	return sourceSyncProfiles(ctx)
 }
 
 // SourceSessionMetadata is the resolver for the SourceSessionMetadata field.

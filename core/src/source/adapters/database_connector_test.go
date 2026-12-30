@@ -849,3 +849,54 @@ func TestEngineCredentialsSecretAccess(t *testing.T) {
 		})
 	}
 }
+
+func TestLockedConnectionRefusesEveryWrite(t *testing.T) {
+	mock := testutil.NewPluginMock(engine.DatabaseType("Postgres"))
+	mock.RawExecuteFunc = func(config *engine.PluginConfig, _ string, _ ...any) (*engine.GetRowsResult, error) {
+		if !config.ReadOnly {
+			t.Error("a locked connection ran a statement outside the read-only path")
+		}
+		return &engine.GetRowsResult{}, nil
+	}
+	actions := []source.Action{source.ActionBrowse, source.ActionViewRows, source.ActionCreateChild, source.ActionInsertData, source.ActionUpdateData, source.ActionDeleteData, source.ActionImportData, source.ActionGenerateMockData}
+	spec := testTypeWithObjectActions("Postgres", []source.Surface{source.SurfaceBrowser, source.SurfaceQuery}, actions, nil)
+	spec.Traits.Query.SupportsScripts = true
+	spec.Traits.Query.SupportsStreaming = true
+	spec.Traits.Query.SupportsReadOnlyExecution = true
+	session := newTestDatabaseSession(spec, mock)
+	session.credentials.ReadOnly = true
+
+	ctx := context.Background()
+	ref := source.NewObjectRef(source.ObjectKindTable, []string{"app", "public", "users"})
+	parent := source.NewObjectRef(source.ObjectKindSchema, []string{"app", "public"})
+	writes := map[string]func() error{
+		"create": func() error { _, err := session.CreateObject(ctx, &parent, "x", nil); return err },
+		"update": func() error { _, err := session.UpdateObject(ctx, ref, nil, nil); return err },
+		"insert": func() error { _, err := session.AddRow(ctx, ref, nil); return err },
+		"delete": func() error { _, err := session.DeleteRow(ctx, ref, nil); return err },
+		"import": func() error { _, err := session.ImportData(ctx, ref, source.ImportRequest{}); return err },
+		"mock":   func() error { _, err := session.GenerateMockData(ctx, ref, 1, 1, false); return err },
+		"stream": func() error { return session.RunQueryStream(ctx, "SELECT 1", discardStream{}) },
+	}
+	for name, write := range writes {
+		if err := write(); !errors.Is(err, ErrReadOnlyConnection) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	for _, sql := range []string{"DELETE FROM users", "SELECT 1; DELETE FROM users"} {
+		if _, err := session.RunQuery(ctx, sql); err == nil {
+			t.Errorf("query %q was accepted", sql)
+		}
+		if _, err := session.RunScript(ctx, sql, false); err == nil {
+			t.Errorf("script %q was accepted", sql)
+		}
+	}
+	if _, err := session.RunQuery(ctx, "SELECT 1"); err != nil {
+		t.Errorf("reading must still work: %v", err)
+	}
+}
+
+type discardStream struct{}
+
+func (discardStream) WriteColumns([]source.Column) error { return nil }
+func (discardStream) WriteRow([]string) error            { return nil }

@@ -28,6 +28,7 @@ import (
 	"sync"
 
 	"github.com/clidey/whodb/core/src"
+	"github.com/clidey/whodb/core/src/dbsync"
 	"github.com/clidey/whodb/core/src/engine"
 	"github.com/clidey/whodb/core/src/importer"
 	"github.com/clidey/whodb/core/src/log"
@@ -419,6 +420,9 @@ func (s *DatabaseSession) RunQuery(ctx context.Context, sql string, params ...an
 	if err := s.ensureSurface(source.SurfaceQuery); err != nil {
 		return nil, err
 	}
+	if s.credentials.ReadOnly {
+		return s.RunReadOnlyQuery(ctx, sql, params...)
+	}
 
 	config := s.pluginConfig(ctx, nil)
 	return s.plugin.RawExecute(config, sql, params...)
@@ -451,6 +455,10 @@ func (s *DatabaseSession) RunQueryStream(ctx context.Context, sql string, writer
 	if writer == nil {
 		return errors.New("stream writer is required")
 	}
+	// The streaming path has no protected mode.
+	if err := s.ensureWritable(); err != nil {
+		return err
+	}
 
 	streamer, ok := s.plugin.PluginFunctions.(engine.QueryStreamer)
 	if !ok {
@@ -469,10 +477,23 @@ func (s *DatabaseSession) RunScript(ctx context.Context, script string, multiSta
 	if multiStatement && !s.spec.Traits.Query.SupportsMultiStatement {
 		return nil, engine.ErrMultiStatementUnsupported
 	}
+	if s.credentials.ReadOnly {
+		return s.RunReadOnlyQuery(ctx, script, params...)
+	}
 
 	config := s.pluginConfig(ctx, nil)
 	config.MultiStatement = multiStatement
 	return s.plugin.RawExecute(config, script, params...)
+}
+
+// SyncDriver returns what is needed to open this database for a sync, if the
+// source type supports it.
+func (s *DatabaseSession) SyncDriver() (dbsync.Driver, *engine.PluginConfig, bool) {
+	if !s.spec.Traits.Query.SupportsSync {
+		return nil, nil, false
+	}
+	driver, ok := s.plugin.PluginFunctions.(dbsync.Driver)
+	return driver, engine.NewPluginConfig(s.engineCredentials(nil)), ok
 }
 
 // ReadGraph returns graph data for a source scope.
@@ -1016,11 +1037,31 @@ func (s *DatabaseSession) ensureSurface(surface source.Surface) error {
 	return source.ValidateSurfaceSupported(s.spec, surface)
 }
 
+// ErrReadOnlyConnection rejects a write through a connection the user locked.
+var ErrReadOnlyConnection = errors.New("this connection is locked as read-only")
+
+func (s *DatabaseSession) ensureWritable() error {
+	if s.credentials != nil && s.credentials.ReadOnly {
+		return ErrReadOnlyConnection
+	}
+	return nil
+}
+
 func (s *DatabaseSession) ensureObjectAction(kind source.ObjectKind, action source.Action) error {
+	switch action {
+	case source.ActionBrowse, source.ActionInspect, source.ActionViewRows, source.ActionViewContent, source.ActionViewDefinition, source.ActionViewGraph:
+	default:
+		if err := s.ensureWritable(); err != nil {
+			return err
+		}
+	}
 	return source.ValidateObjectActionSupported(s.spec, kind, action)
 }
 
 func (s *DatabaseSession) ensureCreateChildSupported(parent *source.ObjectRef) error {
+	if err := s.ensureWritable(); err != nil {
+		return err
+	}
 	return source.ValidateCreateChildSupported(s.spec, parent)
 }
 

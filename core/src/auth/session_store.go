@@ -83,6 +83,7 @@ type connectionRow struct {
 	SessionHash          string `gorm:"primaryKey"`
 	ConnectionID         string `gorm:"primaryKey"`
 	Name                 string
+	ReadOnly             bool
 	EncryptedCredentials []byte
 	CreatedAt            time.Time
 	UpdatedAt            time.Time `gorm:"index"`
@@ -250,6 +251,14 @@ func InitSessionStore(dataDir, encryptionKey string) error {
 	return nil
 }
 
+// SessionStoreLocation returns the data directory and encryption key of the
+// session store, for stores that share its lifetime.
+func SessionStoreLocation() (dataDir, encryptionKey string, ok bool) {
+	sessionMu.RLock()
+	defer sessionMu.RUnlock()
+	return filepath.Dir(sessionDBPath), sessionKeyHex, sessionDB != nil
+}
+
 // SessionStoreEnabled reports whether the session store has been initialized.
 func SessionStoreEnabled() bool {
 	sessionMu.RLock()
@@ -342,6 +351,7 @@ func decryptConnection(key, csrfTokenHash string, row *connectionRow) (*source.C
 		subtle.ConstantTimeCompare([]byte(payload.CSRFTokenHash), []byte(csrfTokenHash)) != 1 {
 		return nil, errSessionInvalid
 	}
+	payload.Credentials.ReadOnly = row.ReadOnly
 	return payload.Credentials, nil
 }
 
@@ -578,6 +588,15 @@ func ListSessionConnections(token string) ([]SessionConnection, error) {
 
 // RenameSessionConnection sets the display name of a session connection.
 func RenameSessionConnection(token, connectionID, name string) error {
+	return updateConnectionColumn(token, connectionID, "name", name)
+}
+
+// LockSessionConnection sets whether a session connection refuses writes.
+func LockSessionConnection(token, connectionID string, readOnly bool) error {
+	return updateConnectionColumn(token, connectionID, "read_only", readOnly)
+}
+
+func updateConnectionColumn(token, connectionID, column string, value any) error {
 	sessionMu.RLock()
 	db := sessionDB
 	sessionMu.RUnlock()
@@ -585,13 +604,13 @@ func RenameSessionConnection(token, connectionID, name string) error {
 		return errors.New("session store not initialized")
 	}
 	// UpdateColumn keeps updated_at, which selects the default connection.
-	renamed := db.Model(&connectionRow{}).
+	updated := db.Model(&connectionRow{}).
 		Where("session_hash = ? AND connection_id = ?", hashToken(token), connectionID).
-		UpdateColumn("name", name)
-	if renamed.Error != nil {
-		return renamed.Error
+		UpdateColumn(column, value)
+	if updated.Error != nil {
+		return updated.Error
 	}
-	if renamed.RowsAffected == 0 {
+	if updated.RowsAffected == 0 {
 		return errConnectionNotFound
 	}
 	return nil

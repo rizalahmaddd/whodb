@@ -569,6 +569,9 @@ type SourceQueryTraits {
   SupportsStreaming: Boolean!
   SupportsMultiStatement: Boolean!
   SupportsSqlImport: Boolean!
+  SupportsReadOnlyExecution: Boolean!
+  # Whether SourceSync* operations accept this type.
+  SupportsSync: Boolean!
   ExplainMode: SourceQueryExplainMode!
   SequentialPaginationOnly: Boolean!
 }
@@ -675,6 +678,7 @@ type SourceSession {
 type SourceConnection {
   Id: String!
   Name: String!
+  ReadOnly: Boolean!
   SourceType: String!
   Hostname: String!
   Port: String!
@@ -695,6 +699,236 @@ type SourceQuerySuggestion {
 type SSLStatus {
   IsEnabled: Boolean!
   Mode: String!
+}
+
+# =============================================================================
+# Sync between two databases
+# =============================================================================
+
+enum SourceSyncStatus {
+  RUNNING
+  READY
+  STOPPED
+  FAILED
+  DONE
+}
+
+enum SourceSyncStage {
+  STRUCTURE
+  COMPARE
+  WRITE
+  DELETE
+  FINISH
+}
+
+enum SourceSyncChange {
+  CREATE
+  ALTER
+  DROP
+}
+
+enum SourceSyncTriggerPolicy {
+  RUN
+  DISABLE
+  SKIP
+}
+
+enum SourceSyncMaskKind {
+  EMAIL
+  DIGITS
+  NAME
+  HASH
+  NULL
+}
+
+# One side of a sync: a connection of this browser session and a database.
+input SourceSyncSideInput {
+  ConnectionId: String!
+  Database: String!
+}
+
+input SourceSyncMaskInput {
+  Column: String!
+  Kind: SourceSyncMaskKind!
+}
+
+input SourceSyncTableInput {
+  Schema: String!
+  Name: String!
+  Columns: [String!]
+  Where: String
+  Masks: [SourceSyncMaskInput!]
+}
+
+input SourceSyncRelationInput {
+  Schema: String!
+  Table: String!
+  Columns: [String!]!
+  RefSchema: String!
+  RefTable: String!
+  RefColumns: [String!]!
+}
+
+input SourceSyncSubsetInput {
+  Schema: String!
+  Table: String!
+  Where: String!
+  ChildDepth: Int!
+  Relations: [SourceSyncRelationInput!]
+}
+
+input SourceSyncOptionsInput {
+  Insert: Boolean!
+  Update: Boolean!
+  Delete: Boolean!
+  Backup: Boolean!
+  Triggers: SourceSyncTriggerPolicy
+  Tables: [String!]
+}
+
+input SourceSyncRequestInput {
+  Items: [String!]
+  PlanHash: String
+  Tables: [SourceSyncTableInput!]
+  Subset: SourceSyncSubsetInput
+  # Writes right after comparing instead of waiting for WriteSourceSync.
+  Write: SourceSyncOptionsInput
+}
+
+type SourceSyncDifference {
+  Id: String!
+  Kind: String!
+  Schema: String!
+  Name: String!
+  Table: String!
+  Change: SourceSyncChange!
+  Source: String!
+  Target: String!
+  # Why the difference can only be reported. Empty when it can be synced.
+  Manual: String!
+}
+
+type SourceSyncStatement {
+  SQL: String!
+  Items: [String!]!
+  AfterData: Boolean!
+  OutsideTransaction: Boolean!
+  Destructive: Boolean!
+}
+
+type SourceSyncPlan {
+  Hash: String!
+  Items: [String!]!
+  Tables: [String!]!
+  Statements: [SourceSyncStatement!]!
+  Added: [String!]!
+  Mentioned: [String!]!
+}
+
+type SourceSyncColumn {
+  Name: String!
+  Type: String!
+  Key: Boolean!
+  Text: Boolean!
+  Nullable: Boolean!
+}
+
+type SourceSyncTable {
+  Id: String!
+  Schema: String!
+  Name: String!
+  InSource: Boolean!
+  InTarget: Boolean!
+  # Estimates from the database statistics.
+  SourceRows: Int!
+  TargetRows: Int!
+  SourceBytes: Float!
+  Keyed: Boolean!
+  Triggers: [String!]!
+  Columns: [SourceSyncColumn!]!
+}
+
+type SourceSyncNote {
+  Code: String!
+  Items: [String!]!
+}
+
+type SourceSyncTableProgress {
+  Ordinal: Int!
+  Id: String!
+  State: String!
+  Error: String!
+  Keyed: Boolean!
+  Blocked: Boolean!
+  Triggers: [String!]!
+  Backup: String!
+  Notes: [SourceSyncNote!]!
+  Compared: Int!
+  ToInsert: Int!
+  ToUpdate: Int!
+  Extra: Int!
+  Inserted: Int!
+  Updated: Int!
+  Deleted: Int!
+  Skipped: Int!
+}
+
+type SourceSyncSide {
+  # The connection of this session with the same login.
+  ConnectionId: String!
+  Label: String!
+  Database: String!
+}
+
+type SourceSyncJob {
+  Id: String!
+  Status: SourceSyncStatus!
+  Stage: SourceSyncStage!
+  Error: String!
+  Source: SourceSyncSide!
+  Target: SourceSyncSide!
+  Statements: Int!
+  StatementsDone: Int!
+  HasData: Boolean!
+  Writing: Boolean!
+  CreatedAt: String!
+  UpdatedAt: String!
+  Tables: [SourceSyncTableProgress!]!
+}
+
+type SourceSyncRow {
+  Change: SourceSyncChange!
+  Source: [String]
+  Target: [String]
+}
+
+type SourceSyncRowPage {
+  Columns: [String!]!
+  Key: [String!]!
+  Rows: [SourceSyncRow!]!
+  Truncated: Boolean!
+  NextChunk: String
+}
+
+type SourceSyncResultSet {
+  Columns: [String!]!
+  Rows: [[String]!]!
+  Truncated: Boolean!
+  # Indexes of rows that have no equal row on the other side.
+  Unmatched: [Int!]!
+}
+
+type SourceSyncQueryResult {
+  Source: SourceSyncResultSet!
+  Target: SourceSyncResultSet!
+}
+
+type SourceSyncProfile {
+  Id: String!
+  Name: String!
+  Source: SourceSyncSide!
+  Target: SourceSyncSide!
+  Setup: String!
 }
 
 # =============================================================================
@@ -723,6 +957,16 @@ type Query {
   SourceSession: SourceSession
   # Every connection the browser session can switch to.
   SourceConnections: [SourceConnection!]!
+  SourceSyncDifferences(from: SourceSyncSideInput!, to: SourceSyncSideInput!): [SourceSyncDifference!]!
+  # Previews the statements for the items, or for copying whole tables with
+  # everything they need.
+  SourceSyncPlan(from: SourceSyncSideInput!, to: SourceSyncSideInput!, items: [String!]!, copyTables: [String!]): SourceSyncPlan!
+  SourceSyncTables(from: SourceSyncSideInput!, to: SourceSyncSideInput!): [SourceSyncTable!]!
+  SourceSyncJobs: [SourceSyncJob!]!
+  SourceSyncJob(id: String!): SourceSyncJob!
+  SourceSyncRowDifferences(id: String!, table: Int!, afterChunk: String): SourceSyncRowPage!
+  SourceSyncQuery(from: SourceSyncSideInput!, to: SourceSyncSideInput!, query: String!): SourceSyncQueryResult!
+  SourceSyncProfiles: [SourceSyncProfile!]!
   SourceSessionMetadata: SourceSessionMetadata
   SourceObjectCreationMetadata(parent: SourceObjectRefInput): ObjectCreationMetadata!
   SourceObjects(parent: SourceObjectRefInput, kinds: [SourceObjectKind!]): [SourceObject!]!
@@ -869,6 +1113,17 @@ type Mutation {
   LoginWithSourceProfile(profile: SourceProfileLoginInput!): StatusResponse!
   Logout: StatusResponse!
   RenameSourceConnection(id: String!, name: String!): StatusResponse!
+  # Refuses every write through the connection while set.
+  SetSourceConnectionReadOnly(id: String!, readOnly: Boolean!): StatusResponse!
+  # The confirmation is the target database's name, required for a sync that
+  # drops objects or deletes rows.
+  StartSourceSync(from: SourceSyncSideInput!, to: SourceSyncSideInput!, request: SourceSyncRequestInput!, confirmation: String): SourceSyncJob!
+  WriteSourceSync(id: String!, options: SourceSyncOptionsInput!, confirmation: String): SourceSyncJob!
+  StopSourceSync(id: String!): SourceSyncJob!
+  ResumeSourceSync(id: String!): SourceSyncJob!
+  DeleteSourceSync(id: String!): StatusResponse!
+  SaveSourceSyncProfile(from: SourceSyncSideInput!, to: SourceSyncSideInput!, name: String!, setup: String!): SourceSyncProfile!
+  DeleteSourceSyncProfile(id: String!): StatusResponse!
   # Disconnects one connection; removing the last one ends the session.
   RemoveSourceConnection(id: String!): StatusResponse!
   # Explicitly exports the authenticated connection; secrets require consent.
