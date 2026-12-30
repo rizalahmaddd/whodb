@@ -364,7 +364,7 @@ test.describe('Sidebar Navigation', () => {
                         await addOption.first().click();
 
                         // Should show login form in sheet/dialog
-                        await expect(page.locator('[role="dialog"], [data-testid="login-form"]')).toBeVisible({ timeout: 5000 });
+                        await expect(page.locator('[role="dialog"], [data-testid="login-form"]').first()).toBeVisible({ timeout: 5000 });
 
                         // Close dialog
                         await page.keyboard.press('Escape');

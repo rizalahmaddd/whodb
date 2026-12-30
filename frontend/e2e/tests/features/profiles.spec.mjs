@@ -131,7 +131,7 @@ test.describe('Profile Management', () => {
             await expect(page.locator('text=Add Another Profile')).toBeVisible();
             await page.locator('text=Add Another Profile').click();
 
-            await expect(page.locator('[role="dialog"], [data-testid="login-form"]')).toBeVisible({ timeout: 5000 });
+            await expect(page.locator('[role="dialog"], [data-testid="login-form"]').first()).toBeVisible({ timeout: 5000 });
 
             await page.locator('[data-testid="database-type-select"]').click();
             await page.locator(`[data-value="${db2.type}"]`).click();
@@ -206,7 +206,7 @@ test.describe('Profile Management', () => {
 
                     await page.locator('text=Add Another Profile').click();
 
-                    await expect(page.locator('[role="dialog"], [data-testid="login-form"]')).toBeVisible({ timeout: 5000 });
+                    await expect(page.locator('[role="dialog"], [data-testid="login-form"]').first()).toBeVisible({ timeout: 5000 });
 
                     await page.keyboard.press('Escape');
                 });
@@ -217,7 +217,7 @@ test.describe('Profile Management', () => {
                     await page.locator('text=Add Another Profile').click();
 
                     // Wait for login dialog/sheet to appear
-                    await expect(page.locator('[role="dialog"], [data-testid="login-form"]')).toBeVisible({ timeout: 5000 });
+                    await expect(page.locator('[role="dialog"], [data-testid="login-form"]').first()).toBeVisible({ timeout: 5000 });
 
                     // Close the dialog by pressing escape
                     await page.keyboard.press('Escape');

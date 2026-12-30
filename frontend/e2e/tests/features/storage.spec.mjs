@@ -84,6 +84,9 @@ describeOrSkip('Browser Storage', () => {
             await page.locator('#storage-unit-view').click();
             await page.locator('[data-value="list"]').click();
 
+            // Persisting is asynchronous, so wait for it before reloading.
+            await expect.poll(() => page.evaluate(() => localStorage.getItem('persist:settings'))).toContain('list');
+
             // Reload the page
             await page.reload();
 
@@ -192,6 +195,8 @@ describeOrSkip('Browser Storage', () => {
             await page.locator('#storage-unit-view').click();
             await page.locator('[data-value="list"]').click();
 
+            await expect.poll(() => readPersistedSetting(page, 'storageUnitView')).toEqual('list');
+
             await page.reload();
             await expect(page.locator('[data-testid="sidebar-profile"]')).toBeAttached({ timeout: 10000 });
 
@@ -202,6 +207,8 @@ describeOrSkip('Browser Storage', () => {
             await whodb.goto('settings');
             await page.locator('#font-size').click();
             await page.locator('[data-value="large"]').click();
+
+            await expect.poll(() => readPersistedSetting(page, 'fontSize')).toEqual('large');
 
             await page.reload();
             await expect(page.locator('[data-testid="sidebar-profile"]')).toBeAttached({ timeout: 10000 });
@@ -214,6 +221,8 @@ describeOrSkip('Browser Storage', () => {
             await page.locator('#border-radius').click();
             await page.locator('[data-value="none"]').click();
 
+            await expect.poll(() => readPersistedSetting(page, 'borderRadius')).toEqual('none');
+
             await page.reload();
             await expect(page.locator('[data-testid="sidebar-profile"]')).toBeAttached({ timeout: 10000 });
 
@@ -224,6 +233,8 @@ describeOrSkip('Browser Storage', () => {
             await whodb.goto('settings');
             await page.locator('#spacing').click();
             await page.locator('[data-value="spacious"]').click();
+
+            await expect.poll(() => readPersistedSetting(page, 'spacing')).toEqual('spacious');
 
             await page.reload();
             await expect(page.locator('[data-testid="sidebar-profile"]')).toBeAttached({ timeout: 10000 });
@@ -236,6 +247,8 @@ describeOrSkip('Browser Storage', () => {
             await page.locator('#where-condition-mode').click();
             await page.locator('[data-value="sheet"]').click();
 
+            await expect.poll(() => readPersistedSetting(page, 'whereConditionMode')).toEqual('sheet');
+
             await page.reload();
             await expect(page.locator('[data-testid="sidebar-profile"]')).toBeAttached({ timeout: 10000 });
 
@@ -246,6 +259,8 @@ describeOrSkip('Browser Storage', () => {
             await whodb.gotoSettingsTab('behavior');
             await page.locator('#default-page-size').click();
             await page.locator('[data-value="50"]').click();
+
+            await expect.poll(() => readPersistedSetting(page, 'defaultPageSize')).toEqual(50);
 
             await page.reload();
             await expect(page.locator('[data-testid="sidebar-profile"]')).toBeAttached({ timeout: 10000 });
@@ -282,6 +297,8 @@ describeOrSkip('Browser Storage', () => {
             }
             await toggle.dispatchEvent('click');
             await expect(toggle).toHaveAttribute('data-state', 'unchecked');
+
+            await expect.poll(() => readPersistedSetting(page, 'metricsEnabled')).toEqual(false);
 
             await page.reload();
             await expect(page.locator('[data-testid="sidebar-profile"]')).toBeAttached({ timeout: 10000 });
