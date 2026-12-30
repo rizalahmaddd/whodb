@@ -300,7 +300,7 @@ type ComplexityRoot struct {
 		SourceSyncPlan               func(childComplexity int, from model.SourceSyncSideInput, to model.SourceSyncSideInput, items []string, copyTables []string) int
 		SourceSyncProfiles           func(childComplexity int) int
 		SourceSyncQuery              func(childComplexity int, from model.SourceSyncSideInput, to model.SourceSyncSideInput, query string) int
-		SourceSyncRowDifferences     func(childComplexity int, id string, table int, afterChunk *string) int
+		SourceSyncRowDifferences     func(childComplexity int, id string, table int, after *string) int
 		SourceSyncTables             func(childComplexity int, from model.SourceSyncSideInput, to model.SourceSyncSideInput) int
 		SourceTypes                  func(childComplexity int) int
 		UpdateInfo                   func(childComplexity int) int
@@ -592,11 +592,10 @@ type ComplexityRoot struct {
 	}
 
 	SourceSyncRowPage struct {
-		Columns   func(childComplexity int) int
-		Key       func(childComplexity int) int
-		NextChunk func(childComplexity int) int
-		Rows      func(childComplexity int) int
-		Truncated func(childComplexity int) int
+		Columns func(childComplexity int) int
+		Key     func(childComplexity int) int
+		Next    func(childComplexity int) int
+		Rows    func(childComplexity int) int
 	}
 
 	SourceSyncSide struct {
@@ -753,7 +752,7 @@ type QueryResolver interface {
 	SourceSyncTables(ctx context.Context, from model.SourceSyncSideInput, to model.SourceSyncSideInput) ([]*model.SourceSyncTable, error)
 	SourceSyncJobs(ctx context.Context) ([]*model.SourceSyncJob, error)
 	SourceSyncJob(ctx context.Context, id string) (*model.SourceSyncJob, error)
-	SourceSyncRowDifferences(ctx context.Context, id string, table int, afterChunk *string) (*model.SourceSyncRowPage, error)
+	SourceSyncRowDifferences(ctx context.Context, id string, table int, after *string) (*model.SourceSyncRowPage, error)
 	SourceSyncQuery(ctx context.Context, from model.SourceSyncSideInput, to model.SourceSyncSideInput, query string) (*model.SourceSyncQueryResult, error)
 	SourceSyncProfiles(ctx context.Context) ([]*model.SourceSyncProfile, error)
 	SourceSessionMetadata(ctx context.Context) (*model.SourceSessionMetadata, error)
@@ -2132,7 +2131,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.SourceSyncRowDifferences(childComplexity, args["id"].(string), args["table"].(int), args["afterChunk"].(*string)), true
+		return e.ComplexityRoot.Query.SourceSyncRowDifferences(childComplexity, args["id"].(string), args["table"].(int), args["after"].(*string)), true
 	case "Query.SourceSyncTables":
 		if e.ComplexityRoot.Query.SourceSyncTables == nil {
 			break
@@ -3267,24 +3266,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceSyncRowPage.Key(childComplexity), true
-	case "SourceSyncRowPage.NextChunk":
-		if e.ComplexityRoot.SourceSyncRowPage.NextChunk == nil {
+	case "SourceSyncRowPage.Next":
+		if e.ComplexityRoot.SourceSyncRowPage.Next == nil {
 			break
 		}
 
-		return e.ComplexityRoot.SourceSyncRowPage.NextChunk(childComplexity), true
+		return e.ComplexityRoot.SourceSyncRowPage.Next(childComplexity), true
 	case "SourceSyncRowPage.Rows":
 		if e.ComplexityRoot.SourceSyncRowPage.Rows == nil {
 			break
 		}
 
 		return e.ComplexityRoot.SourceSyncRowPage.Rows(childComplexity), true
-	case "SourceSyncRowPage.Truncated":
-		if e.ComplexityRoot.SourceSyncRowPage.Truncated == nil {
-			break
-		}
-
-		return e.ComplexityRoot.SourceSyncRowPage.Truncated(childComplexity), true
 
 	case "SourceSyncSide.ConnectionId":
 		if e.ComplexityRoot.SourceSyncSide.ConnectionID == nil {
@@ -4841,10 +4834,8 @@ func (ec *executionContext) childFields_SourceSyncRowPage(ctx context.Context, f
 		return ec.fieldContext_SourceSyncRowPage_Key(ctx, field)
 	case "Rows":
 		return ec.fieldContext_SourceSyncRowPage_Rows(ctx, field)
-	case "Truncated":
-		return ec.fieldContext_SourceSyncRowPage_Truncated(ctx, field)
-	case "NextChunk":
-		return ec.fieldContext_SourceSyncRowPage_NextChunk(ctx, field)
+	case "Next":
+		return ec.fieldContext_SourceSyncRowPage_Next(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type SourceSyncRowPage", field.Name)
 }
@@ -6140,14 +6131,14 @@ func (ec *executionContext) field_Query_SourceSyncRowDifferences_args(ctx contex
 		return nil, err
 	}
 	args["table"] = arg1
-	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "afterChunk",
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "after",
 		func(ctx context.Context, v any) (*string, error) {
 			return ec.unmarshalOString2ᚖstring(ctx, v)
 		})
 	if err != nil {
 		return nil, err
 	}
-	args["afterChunk"] = arg2
+	args["after"] = arg2
 	return args, nil
 }
 
@@ -10880,7 +10871,7 @@ func (ec *executionContext) _Query_SourceSyncRowDifferences(ctx context.Context,
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().SourceSyncRowDifferences(ctx, fc.Args["id"].(string), fc.Args["table"].(int), fc.Args["afterChunk"].(*string))
+			return ec.Resolvers.Query().SourceSyncRowDifferences(ctx, fc.Args["id"].(string), fc.Args["table"].(int), fc.Args["after"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SourceSyncRowPage) graphql.Marshaler {
@@ -16139,39 +16130,16 @@ func (ec *executionContext) fieldContext_SourceSyncRowPage_Rows(_ context.Contex
 	return fc, nil
 }
 
-func (ec *executionContext) _SourceSyncRowPage_Truncated(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncRowPage) (ret graphql.Marshaler) {
+func (ec *executionContext) _SourceSyncRowPage_Next(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncRowPage) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_SourceSyncRowPage_Truncated(ctx, field)
+			return ec.fieldContext_SourceSyncRowPage_Next(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Truncated, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
-			return ec.marshalNBoolean2bool(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_SourceSyncRowPage_Truncated(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SourceSyncRowPage", field, false, false, "Boolean")
-}
-
-func (ec *executionContext) _SourceSyncRowPage_NextChunk(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncRowPage) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_SourceSyncRowPage_NextChunk(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.NextChunk, nil
+			return obj.Next, nil
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
@@ -16181,7 +16149,7 @@ func (ec *executionContext) _SourceSyncRowPage_NextChunk(ctx context.Context, fi
 		false,
 	)
 }
-func (ec *executionContext) fieldContext_SourceSyncRowPage_NextChunk(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_SourceSyncRowPage_Next(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SourceSyncRowPage", field, false, false, "String")
 }
 
@@ -24677,13 +24645,8 @@ func (ec *executionContext) _SourceSyncRowPage(ctx context.Context, sel ast.Sele
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "Truncated":
-			out.Values[i] = ec._SourceSyncRowPage_Truncated(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "NextChunk":
-			out.Values[i] = ec._SourceSyncRowPage_NextChunk(ctx, field, obj)
+		case "Next":
+			out.Values[i] = ec._SourceSyncRowPage_Next(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

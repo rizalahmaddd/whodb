@@ -231,8 +231,9 @@ type ForeignKey struct {
 
 // TableInfo describes a table for planning a sync.
 type TableInfo struct {
-	Schema         string
-	Name           string
+	Schema string
+	Name   string
+	// EstimatedRows is negative when the table was never analyzed.
 	EstimatedRows  int64
 	Bytes          int64
 	Columns        []Column

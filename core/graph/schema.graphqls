@@ -839,7 +839,7 @@ type SourceSyncTable {
   Name: String!
   InSource: Boolean!
   InTarget: Boolean!
-  # Estimates from the database statistics.
+  # Estimates from the database statistics, negative when there are none.
   SourceRows: Int!
   TargetRows: Int!
   SourceBytes: Float!
@@ -906,8 +906,8 @@ type SourceSyncRowPage {
   Columns: [String!]!
   Key: [String!]!
   Rows: [SourceSyncRow!]!
-  Truncated: Boolean!
-  NextChunk: String
+  # Position of the next page, null at the end.
+  Next: String
 }
 
 type SourceSyncResultSet {
@@ -964,7 +964,7 @@ type Query {
   SourceSyncTables(from: SourceSyncSideInput!, to: SourceSyncSideInput!): [SourceSyncTable!]!
   SourceSyncJobs: [SourceSyncJob!]!
   SourceSyncJob(id: String!): SourceSyncJob!
-  SourceSyncRowDifferences(id: String!, table: Int!, afterChunk: String): SourceSyncRowPage!
+  SourceSyncRowDifferences(id: String!, table: Int!, after: String): SourceSyncRowPage!
   SourceSyncQuery(from: SourceSyncSideInput!, to: SourceSyncSideInput!, query: String!): SourceSyncQueryResult!
   SourceSyncProfiles: [SourceSyncProfile!]!
   SourceSessionMetadata: SourceSessionMetadata

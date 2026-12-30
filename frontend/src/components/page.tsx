@@ -133,7 +133,7 @@ export const InternalPage: FC<IInternalPageProps> = (props) => {
     const sidebarOpen = useAppSelector(state => state.settings.sidebarOpen);
     const isTablesPage = props.routes?.at(-1)?.path === InternalRoutes.Dashboard.StorageUnit.path;
     const isExplorePage = props.routes?.at(-1)?.path === InternalRoutes.Dashboard.ExploreStorageUnit.path;
-    const isWorkspacePage = [InternalRoutes.RawExecute.path, InternalRoutes.Chat.path, InternalRoutes.Settings?.path, InternalRoutes.ContactUs?.path].includes(props.routes?.at(-1)?.path);
+    const isWorkspacePage = [InternalRoutes.RawExecute.path, InternalRoutes.Chat.path, InternalRoutes.Sync.path, InternalRoutes.Settings?.path, InternalRoutes.ContactUs?.path].includes(props.routes?.at(-1)?.path);
     const dispatch = useAppDispatch();
 
     // Fetch source session metadata when logged in so Apollo state is ready

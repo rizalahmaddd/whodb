@@ -53,7 +53,7 @@ export async function loadSessionProfiles(): Promise<LocalLoginProfile[]> {
         const profile = sourceProfile
             ? normalizeProfile(createProfilePayloadFromSourceProfile(sourceProfile))
             : profileFromConnection(connection);
-        return { ...withDatabase(profile, databases[connection.Id] ?? profile.Database), Name: connection.Name, Connected: true };
+        return { ...withDatabase(profile, databases[connection.Id] ?? profile.Database), Name: connection.Name, ReadOnly: connection.ReadOnly, Connected: true };
     });
     const unopened = sourceProfiles
         .filter(profile => !connections.some(connection => connection.Id === profile.Id))

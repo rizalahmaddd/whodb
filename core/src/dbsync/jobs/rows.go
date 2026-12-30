@@ -16,6 +16,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -220,14 +221,37 @@ type RowPage struct {
 	Columns []string
 	Key     []string
 	Rows    []RowDifference
-	// NextChunk continues the listing, zero at the end.
-	NextChunk int64
-	Truncated bool
+	// Next continues the listing, empty at the end.
+	Next string
 }
 
-// RowDifferences reads the current differences of the next chunk after the
-// given one that still has any.
-func (m *Manager) RowDifferences(ctx context.Context, id string, ordinal int, afterChunk int64, source, target Side) (*RowPage, error) {
+// rowPosition is a chunk that was shown completely and how many differing
+// rows of the chunk after it were shown too.
+type rowPosition struct {
+	chunk int64
+	rows  int
+}
+
+func parseRowPosition(text string) (position rowPosition, err error) {
+	if text == "" {
+		return position, nil
+	}
+	if _, err := fmt.Sscanf(text, "%d.%d", &position.chunk, &position.rows); err != nil || position.rows < 0 {
+		return position, errors.New("invalid position")
+	}
+	return position, nil
+}
+
+func (p rowPosition) String() string {
+	return fmt.Sprintf("%d.%d", p.chunk, p.rows)
+}
+
+// RowDifferences reads the current differences that follow the given position.
+func (m *Manager) RowDifferences(ctx context.Context, id string, ordinal int, after string, source, target Side) (*RowPage, error) {
+	position, err := parseRowPosition(after)
+	if err != nil {
+		return nil, err
+	}
 	tables, err := m.store.tables(id)
 	if err != nil {
 		return nil, err
@@ -249,36 +273,46 @@ func (m *Manager) RowDifferences(ctx context.Context, id string, ordinal int, af
 		page.Columns = append(page.Columns, plan.Source.Columns[i].Name)
 	}
 	for len(page.Rows) == 0 {
-		rows, err := m.store.chunks(id, ordinal, "1 = 1", afterChunk, 2)
+		rows, err := m.store.chunks(id, ordinal, "1 = 1", position.chunk, 2)
 		if err != nil {
 			return nil, err
 		}
-		page.NextChunk = 0
 		if len(rows) == 0 {
 			return page, nil
 		}
-		if len(rows) == 2 {
-			page.NextChunk = rows[0].ID
-		}
-		afterChunk = rows[0].ID
 		work := &chunk{}
 		if err := m.store.open(rows[0].Payload, work); err != nil {
 			return nil, err
 		}
-		if err := r.showChunk(ctx, plan, work, page); err != nil {
+		more, err := r.showChunk(ctx, plan, work, position.rows, page)
+		if err != nil {
 			return nil, err
 		}
-		if len(rows) == 1 {
-			break
+		if more {
+			position.rows += len(page.Rows)
+		} else {
+			position = rowPosition{chunk: rows[0].ID}
+		}
+		if !more && len(rows) == 1 {
+			return page, nil
 		}
 	}
+	page.Next = position.String()
 	return page, nil
 }
 
-func (r *runner) showChunk(ctx context.Context, plan *tablePlan, work *chunk, page *RowPage) error {
+// compareForDisplay sorts numbers by value and everything else predictably.
+func compareForDisplay(a, b dbsync.Key) int {
+	return slices.CompareFunc(a, b, func(a, b string) int {
+		return cmp.Or(cmp.Compare(len(a), len(b)), cmp.Compare(a, b))
+	})
+}
+
+// showChunk adds a page of the chunk's differences and reports whether more follow.
+func (r *runner) showChunk(ctx context.Context, plan *tablePlan, work *chunk, skip int, page *RowPage) (more bool, err error) {
 	source, target, err := r.hashes(ctx, plan, work.Range)
 	if err != nil {
-		return err
+		return false, err
 	}
 	difference := compareHashes(source, target)
 	changes := map[string]dbsync.ChangeKind{}
@@ -292,11 +326,13 @@ func (r *runner) showChunk(ctx context.Context, plan *tablePlan, work *chunk, pa
 	collect(dbsync.ChangeAlter, difference.changed)
 	collect(dbsync.ChangeCreate, difference.missing)
 	collect(dbsync.ChangeDrop, slices.Collect(hashKeys(difference.extra)))
+	slices.SortFunc(keys, compareForDisplay)
+	keys = keys[min(skip, len(keys)):]
 	if len(keys) == 0 {
-		return nil
+		return false, nil
 	}
 	if len(keys) > maxShownRows {
-		keys, page.Truncated = keys[:maxShownRows], true
+		keys, more = keys[:maxShownRows], true
 	}
 	before, after, err := both(ctx, r.from, r.to, func(ctx context.Context, e dbsync.Endpoint, isSource bool) (map[string][]*string, error) {
 		table := plan.Target
@@ -313,12 +349,12 @@ func (r *runner) showChunk(ctx context.Context, plan *tablePlan, work *chunk, pa
 		return values, err
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, key := range keys {
 		page.Rows = append(page.Rows, RowDifference{Change: changes[key.ID()], Source: before[key.ID()], Target: after[key.ID()]})
 	}
-	return nil
+	return more, nil
 }
 
 // QueryBoth runs the same read on both sides and pairs up equal rows.

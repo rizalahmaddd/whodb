@@ -21,6 +21,7 @@
 package sqlguard
 
 import (
+	"slices"
 	"strings"
 )
 
@@ -135,6 +136,22 @@ func Classify(query string) Classification {
 // IsReadOnly reports whether SQL fits the supported automatic-read grammar.
 func IsReadOnly(query string) bool {
 	return !Classify(query).Mutating
+}
+
+// IsPlainRead reports whether SQL is one statement that starts like a read and
+// names no write keyword. It accepts far more than Classify, function calls
+// included, so it only suits a person's own SQL inside an enforced read-only
+// transaction, never generated SQL.
+func IsPlainRead(query string) bool {
+	stripped, _ := stripSQLNoise(query)
+	tokens := tokenize(stripped)
+	// MySQL runs the contents of these comments.
+	if len(tokens) == 0 || isMultiStatement(stripped) || strings.Contains(query, "/*!") || strings.Contains(query, "/*M!") {
+		return false
+	}
+	return readStatementTypes[statementType(tokens)] && !slices.ContainsFunc(tokens, func(token string) bool {
+		return token == "INTO" || (mutatingKeywords[token] && token != "REPLACE" && token != "COMMENT")
+	})
 }
 
 // OperationName returns the lowercase verb for a statement, for event payloads

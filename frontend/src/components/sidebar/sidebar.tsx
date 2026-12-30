@@ -52,7 +52,10 @@ import {
     IconTerminal as CommandLineIcon,
     IconMail as EnvelopeIcon,
     IconInfo as InformationCircleIcon,
+    IconLock as LockIcon,
     IconRename as RenameIcon,
+    IconSync as SyncIcon,
+    IconUnlock as UnlockIcon,
     IconPlusCircle as PlusCircleIcon,
     IconApp as RectangleGroupIcon,
     IconTable as TableCellsIcon,
@@ -65,7 +68,7 @@ import {
     GetSslStatusDocument,
     GetUpdateInfoDocument,
     RemoveSourceConnectionDocument,
-    SourceProfileLabelStrategy,
+    SetSourceConnectionReadOnlyDocument,
     SourceFieldOptionsDocument,
 } from '@graphql';
 import {useTranslation} from '@/hooks/use-translation';
@@ -86,10 +89,11 @@ import {AuthActions} from "../../store/auth";
 import {DatabaseActions} from "../../store/database";
 import {useAppSelector} from "../../store/hooks";
 import {getComponent} from "../../config/component-registry";
-import { findSourceTypeItem, type SourceTypeItem } from "../../config/source-types";
+import { findSourceTypeItem } from "../../config/source-types";
 import type {PlatformFunnelTrigger} from "../../utils/platform-funnel";
 import {dismissBackupHint, hasDismissedBackupHint} from "../../utils/platform-hints";
 import {ph} from "../../utils/privacy";
+import {getProfileLabel, getProfileLabels} from "../../utils/profile-labels";
 import {useSourceContract} from "../../hooks/useSourceContract";
 import {useSourceTypeItems} from "../../hooks/useSourceCatalog";
 import {RenameProfileDialog} from "./rename-profile-dialog";
@@ -100,39 +104,6 @@ import {DatabaseIconWithBadge} from "../database-icon-with-badge";
 import {WhoDBChatIcon} from "../whodb-chat-icon";
 import {useProfileSwitch} from "@/hooks/use-profile-switch";
 import {buildSourceSchemaQuery} from "@/utils/source-refs";
-
-function getProfileLabel(profile: LocalLoginProfile, item: SourceTypeItem | undefined) {
-    if (profile.Name) return profile.Name;
-    if (profile.Saved) return profile.Id;
-    if (item?.traits?.presentation.profileLabelStrategy === SourceProfileLabelStrategy.Hostname && profile.Hostname) {
-        return profile.Hostname;
-    }
-    if (item?.traits?.presentation.profileLabelStrategy === SourceProfileLabelStrategy.Database && profile.Database) {
-        return profile.Database;
-    }
-    if (profile.Hostname && profile.Username) {
-        return `${profile.Hostname} [${profile.Username}]`;
-    }
-    if (profile.Database) {
-        return profile.Database;
-    }
-    if (profile.Hostname) {
-        return profile.Hostname;
-    }
-    return profile.Type;
-}
-
-// Several servers can share a host and user, so labels that collide get the port and database.
-function getProfileLabels(profiles: LocalLoginProfile[], items: SourceTypeItem[]): Map<string, string> {
-    const labels = profiles.map(profile => getProfileLabel(profile, findSourceTypeItem(items, profile.Type)));
-    return new Map(profiles.map((profile, index) => {
-        const label = labels[index];
-        if (profile.Name || labels.filter(other => other === label).length === 1) return [profile.Id, label];
-        const port = profile.Advanced.find(value => value.Key === "Port")?.Value;
-        const details = [port, profile.Database].filter(Boolean).join("/");
-        return [profile.Id, details ? `${label} (${details})` : label];
-    }));
-}
 
 function getProfileIcon(profile: LocalLoginProfile) {
     return (Icons.Logos as Record<string, ReactElement>)[profile.Type];
@@ -231,6 +202,8 @@ export const Sidebar: FC = () => {
         supportsGraph,
         supportsScratchpad,
         supportsSchema,
+        supportsReadOnlyLock,
+        supportsSync,
         supportsDatabaseSwitching,
         usesDatabaseInsteadOfSchema,
     } = useSourceContract(current?.Type);
@@ -294,6 +267,7 @@ export const Sidebar: FC = () => {
     });
     const { items: sourceTypeItems } = useSourceTypeItems();
     const [removeConnection] = useMutation(RemoveSourceConnectionDocument);
+    const [setConnectionReadOnly] = useMutation(SetSourceConnectionReadOnlyDocument);
     const [showRenameDialog, setShowRenameDialog] = useState(false);
     const [profileSelectKey, setProfileSelectKey] = useState(0);
 
@@ -311,6 +285,7 @@ export const Sidebar: FC = () => {
                     size="sm"
                 />
             ),
+            rightIcon: profile.ReadOnly ? <LockIcon className="w-3 h-3" /> : undefined,
             profile,
         })), [profiles, profileLabels, current?.Id, sslStatus]);
 
@@ -404,8 +379,12 @@ export const Sidebar: FC = () => {
                 path: InternalRoutes.RawExecute.path,
             });
         }
+        // Jobs and locks live in the browser session, which the desktop app does not have.
+        if (supportsSync && current.Connected) {
+            routes.push({ title: t('sync'), icon: <SyncIcon className="size-4" />, path: InternalRoutes.Sync.path });
+        }
         return routes;
-    }, [current, newUIEnabled, storageUnitLabel, supportsChat, supportsGraph, supportsScratchpad, t]);
+    }, [current, newUIEnabled, storageUnitLabel, supportsChat, supportsGraph, supportsScratchpad, supportsSync, t]);
 
     // Logout single profile — show dialog first, remove after switch
     const handleLogoutProfile = useCallback(() => {
@@ -475,6 +454,19 @@ export const Sidebar: FC = () => {
             setShowRenameDialog(true);
         }, 100);
     }, [closeProfileSelect]);
+
+    const handleToggleReadOnly = useCallback(async () => {
+        if (!current) return;
+        const readOnly = !current.ReadOnly;
+        closeProfileSelect();
+        try {
+            await setConnectionReadOnly({ variables: { id: current.Id, readOnly } });
+            dispatch(AuthActions.setReadOnly({ id: current.Id, readOnly }));
+            toast.success(readOnly ? t('lockedReadOnly') : t('unlockedReadOnly'));
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : String(error));
+        }
+    }, [closeProfileSelect, current, dispatch, setConnectionReadOnly, t]);
 
     // Add profile logic
     const handleAddProfile = useCallback(() => {
@@ -582,6 +574,14 @@ export const Sidebar: FC = () => {
                     <span className="flex items-center gap-sm">
                         <RenameIcon className="w-4 h-4" />
                         {t('renameProfile')}
+                    </span>
+                </CommandItem>
+            )}
+            {current?.Connected && supportsReadOnlyLock && (
+                <CommandItem key="__lock__" value="__lock__" onSelect={() => { void handleToggleReadOnly(); }} data-testid="toggle-read-only">
+                    <span className="flex items-center gap-sm">
+                        {current.ReadOnly ? <UnlockIcon className="w-4 h-4" /> : <LockIcon className="w-4 h-4" />}
+                        {current.ReadOnly ? t('unlockReadOnly') : t('lockReadOnly')}
                     </span>
                 </CommandItem>
             )}

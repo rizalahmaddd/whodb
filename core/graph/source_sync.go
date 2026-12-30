@@ -20,8 +20,8 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +33,7 @@ import (
 	"github.com/clidey/whodb/core/src/dbsync"
 	"github.com/clidey/whodb/core/src/dbsync/jobs"
 	"github.com/clidey/whodb/core/src/engine"
+	"github.com/clidey/whodb/core/src/plugins"
 	"github.com/clidey/whodb/core/src/source"
 	"github.com/clidey/whodb/core/src/sourcecatalog"
 )
@@ -73,7 +74,11 @@ func connectionLabel(connection *auth.SessionConnection) string {
 	if connection.Name != "" {
 		return connection.Name
 	}
-	return connection.Credentials.Values["Hostname"]
+	values := connection.Credentials.Values
+	if values["Port"] == "" {
+		return values["Hostname"]
+	}
+	return net.JoinHostPort(values["Hostname"], values["Port"])
 }
 
 func openSyncSide(ctx context.Context, connection *auth.SessionConnection) (jobs.Side, string, error) {
@@ -575,7 +580,7 @@ func shortenCells(row []*string) []*string {
 	return row
 }
 
-func sourceSyncRowDifferences(ctx context.Context, id string, table int, afterChunk *string) (*model.SourceSyncRowPage, error) {
+func sourceSyncRowDifferences(ctx context.Context, id string, table int, after *string) (*model.SourceSyncRowPage, error) {
 	start := time.Now()
 	manager, job, held, err := syncJobForSession(ctx, id)
 	if err != nil {
@@ -585,21 +590,18 @@ func sourceSyncRowDifferences(ctx context.Context, id string, table int, afterCh
 	if err != nil {
 		return nil, err
 	}
-	after := int64(0)
-	if afterChunk != nil {
-		if after, err = strconv.ParseInt(*afterChunk, 10, 64); err != nil {
-			return nil, errors.New("invalid position")
-		}
+	position := ""
+	if after != nil {
+		position = *after
 	}
-	page, err := manager.RowDifferences(ctx, id, table, after, from, to)
+	page, err := manager.RowDifferences(ctx, id, table, position, from, to)
 	recordSync(ctx, "read_rows", job.Source, job.Target, start, err, nil)
 	if err != nil {
 		return nil, err
 	}
-	mapped := &model.SourceSyncRowPage{Columns: page.Columns, Key: page.Key, Truncated: page.Truncated, Rows: []*model.SourceSyncRow{}}
-	if page.NextChunk > 0 {
-		next := strconv.FormatInt(page.NextChunk, 10)
-		mapped.NextChunk = &next
+	mapped := &model.SourceSyncRowPage{Columns: page.Columns, Key: page.Key, Rows: []*model.SourceSyncRow{}}
+	if page.Next != "" {
+		mapped.Next = &page.Next
 	}
 	for _, row := range page.Rows {
 		mapped.Rows = append(mapped.Rows, &model.SourceSyncRow{Change: syncChange(row.Change), Source: shortenCells(row.Source), Target: shortenCells(row.Target)})
@@ -612,6 +614,14 @@ func sourceSyncQuery(ctx context.Context, sourceInput, targetInput model.SourceS
 	from, to, err := syncSides(ctx, sourceInput, targetInput)
 	if err != nil {
 		return nil, err
+	}
+	// The transaction alone would still allow statements such as COPY TO PROGRAM.
+	for _, side := range []jobs.Side{from, to} {
+		config := *side.Config
+		config.Locked = true
+		if _, err := plugins.ReadOnlyConfig(&config, query); err != nil {
+			return nil, err
+		}
 	}
 	before, after, onlySource, onlyTarget, err := jobs.QueryBoth(ctx, from, to, query, maxSyncQueryRows)
 	recordSync(ctx, "query", jobs.SideInfo{Database: from.Database}, jobs.SideInfo{Database: to.Database}, start, err, map[string]any{"operation": audit.QueryOperation(query)})

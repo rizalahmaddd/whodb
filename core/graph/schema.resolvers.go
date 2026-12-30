@@ -667,8 +667,8 @@ func (r *queryResolver) SourceSyncJob(ctx context.Context, id string) (*model.So
 }
 
 // SourceSyncRowDifferences is the resolver for the SourceSyncRowDifferences field.
-func (r *queryResolver) SourceSyncRowDifferences(ctx context.Context, id string, table int, afterChunk *string) (*model.SourceSyncRowPage, error) {
-	return sourceSyncRowDifferences(ctx, id, table, afterChunk)
+func (r *queryResolver) SourceSyncRowDifferences(ctx context.Context, id string, table int, after *string) (*model.SourceSyncRowPage, error) {
+	return sourceSyncRowDifferences(ctx, id, table, after)
 }
 
 // SourceSyncQuery is the resolver for the SourceSyncQuery field.

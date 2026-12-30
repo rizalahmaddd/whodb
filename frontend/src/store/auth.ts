@@ -46,6 +46,8 @@ export interface LocalLoginProfile extends SourceLoginPayload {
   Advanced: SourceCredentialValue[];
   /** Name the user gave the connection, shown instead of the generated label. */
   Name?: string;
+  /** Whether the server refuses writes through this connection. */
+  ReadOnly?: boolean;
   /**
    * Whether the browser session holds this connection, so switching to it needs
    * no login. False for preconfigured profiles not opened yet; undefined when the
@@ -151,7 +153,7 @@ export const authSlice = createSlice({
       state.profiles = action.payload.map(incoming => {
         const existing = state.profiles.find(profile => profile.Id === incoming.Id);
         // Keep the known profile: its Database is this tab's own selection.
-        return existing ? { ...existing, Name: incoming.Name, Connected: incoming.Connected } : incoming;
+        return existing ? { ...existing, Name: incoming.Name, ReadOnly: incoming.ReadOnly, Connected: incoming.Connected } : incoming;
       });
       state.current = state.profiles.find(profile => profile.Id === state.current?.Id) ?? state.current;
     },
@@ -162,6 +164,15 @@ export const authSlice = createSlice({
       }
       if (state.current?.Id === action.payload.id) {
         state.current.Name = action.payload.name;
+      }
+    },
+    setReadOnly: (state, action: PayloadAction<{id: string, readOnly: boolean}>) => {
+      const profile = state.profiles.find(candidate => candidate.Id === action.payload.id);
+      if (profile) {
+        profile.ReadOnly = action.payload.readOnly;
+      }
+      if (state.current?.Id === action.payload.id) {
+        state.current.ReadOnly = action.payload.readOnly;
       }
     },
     switch: (state, action: PayloadAction<{id: string}>) => {

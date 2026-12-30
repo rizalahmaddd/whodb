@@ -164,7 +164,7 @@ func readTables(ctx context.Context, tx pgx.Tx) ([]dbsync.TableInfo, error) {
 	// A plain table with inheritance children is left out: reading it returns
 	// the children's rows as well.
 	err := collect(ctx, tx, `
-		SELECT c.oid, n.nspname, c.relname, GREATEST(c.reltuples, 0)::bigint, pg_total_relation_size(c.oid),
+		SELECT c.oid, n.nspname, c.relname, c.reltuples::bigint, pg_total_relation_size(c.oid),
 			has_table_privilege(c.oid, 'SELECT'), has_table_privilege(c.oid, 'INSERT'), has_table_privilege(c.oid, 'UPDATE'), has_table_privilege(c.oid, 'DELETE'),
 			pg_has_role(c.relowner, 'USAGE'),
 			COALESCE((SELECT array_agg(t.tgname ORDER BY t.tgname) FROM pg_trigger t WHERE t.tgrelid = c.oid AND NOT t.tgisinternal AND t.tgenabled IN ('O', 'A') AND t.tgtype & 28 <> 0), '{}')

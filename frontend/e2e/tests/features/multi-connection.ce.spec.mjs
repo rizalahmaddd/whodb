@@ -16,16 +16,11 @@
 
 import { test, expect } from '../../support/test-fixture.mjs';
 import { getDatabaseConfig } from '../../support/database-config.mjs';
+import { addSecondServer, FIRST_PORT, profileButton, profileOption, SECOND_PORT, switchTo } from '../../support/helpers/second-server.mjs';
 import { WhoDB } from '../../support/whodb.mjs';
 
 const postgres = getDatabaseConfig('postgres');
-const FIRST_PORT = String(postgres.connection.port);
-// The SSL variant is the second Postgres server of the E2E stack.
-const SECOND_PORT = process.env.E2E_SECOND_POSTGRES_PORT || '5433';
 const { host, user, password, database } = postgres.connection;
-
-const profileButton = (page) => page.locator('[data-testid="sidebar-profile"]');
-const profileOption = (page, name) => page.locator('[role="option"]').filter({ hasText: name });
 
 /** Reads the unique id of the server that answers this tab's queries. */
 async function serverId(page) {
@@ -35,28 +30,6 @@ async function serverId(page) {
     await whodb.runCode(0);
     const { rows } = await whodb.getCellQueryOutput(0);
     return rows[0].find(cell => /^\d{10,}$/.test(cell));
-}
-
-async function addSecondServer(page) {
-    await profileButton(page).click();
-    await page.getByText('Add Another Profile').click();
-    const form = page.getByRole('dialog');
-    await form.locator('[data-testid="database-type-select"]').click();
-    await page.locator('[data-value="Postgres"]').click();
-    await form.locator('[data-testid="hostname"]').fill(host);
-    await form.locator('[data-testid="port"]').fill(SECOND_PORT);
-    await form.locator('[data-testid="username"]').fill(user);
-    await form.locator('[data-testid="password"]').fill(password);
-    await form.locator('[data-testid="database"]').fill(database);
-    await form.locator('[data-testid="login-button"]').click();
-    await expect(form).toBeHidden();
-    await expect(profileButton(page)).toContainText(SECOND_PORT);
-}
-
-async function switchTo(page, name) {
-    await profileButton(page).click();
-    await profileOption(page, name).click();
-    await expect(profileButton(page)).toContainText(name);
 }
 
 async function rename(page, name) {

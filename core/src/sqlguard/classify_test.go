@@ -306,3 +306,27 @@ func TestClassifyCommandFallsBackToSQL(t *testing.T) {
 		t.Error("expected empty source type to fall back to SQL classification")
 	}
 }
+
+func TestIsPlainRead(t *testing.T) {
+	reads := []string{
+		"SELECT a.x FROM s.a a JOIN s.b b ON b.id = a.id;",
+		"SELECT lower(name), replace(name, 'delete', ''), now()::date FROM people",
+		"WITH recent AS (SELECT CASE WHEN x > 1 THEN 2 END FROM t) SELECT * FROM recent",
+		"EXPLAIN ANALYZE SELECT count(*) FILTER (WHERE active) FROM t",
+	}
+	for _, query := range reads {
+		if !IsPlainRead(query) {
+			t.Errorf("read was rejected: %s", query)
+		}
+	}
+	others := []string{
+		"", "DELETE FROM t", "COPY (SELECT 1) TO PROGRAM 'true'", "SELECT 1; DELETE FROM t", "SELECT * INTO copy FROM t",
+		"SELECT * FROM t INTO OUTFILE '/tmp/x'", "WITH gone AS (DELETE FROM t RETURNING *) SELECT * FROM gone",
+		"EXPLAIN ANALYZE DELETE FROM t", "SELECT 1 /*! INTO OUTFILE '/tmp/x' */", "SET default_transaction_read_only = off", "COMMIT",
+	}
+	for _, query := range others {
+		if IsPlainRead(query) {
+			t.Errorf("accepted as a read: %s", query)
+		}
+	}
+}

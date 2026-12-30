@@ -132,6 +132,12 @@ export interface SourceQueryTraitsDescriptor {
 	supportsSqlImport: NonNullable<
 		SourceTypesQuery["SourceTypes"][number]["traits"]
 	>["query"]["supportsSqlImport"];
+	supportsReadOnlyExecution: NonNullable<
+		SourceTypesQuery["SourceTypes"][number]["traits"]
+	>["query"]["supportsReadOnlyExecution"];
+	supportsSync: NonNullable<
+		SourceTypesQuery["SourceTypes"][number]["traits"]
+	>["query"]["supportsSync"];
 	explainMode: NonNullable<
 		SourceTypesQuery["SourceTypes"][number]["traits"]
 	>["query"]["explainMode"];

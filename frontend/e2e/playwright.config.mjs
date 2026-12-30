@@ -61,6 +61,7 @@ const MUTATING_TESTS = [
   /protected-chat\.ce\.spec/,
   /keyboard-shortcuts\.spec/,
   /type-casting\.spec/,
+  /sync\.ce\.spec/,
 ];
 
 /**

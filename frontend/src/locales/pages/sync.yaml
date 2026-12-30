@@ -1,0 +1,233 @@
+en_US:
+  title: Sync databases
+  description: "Compare two databases, then copy structure or data from the source to the target. Nothing is written until you confirm it."
+  source: Source
+  target: Target
+  swap: Swap source and target
+  locked: Read-only
+  chooseConnection: Choose a connection
+  chooseDatabase: Choose a database
+  loadingDatabases: Loading databases…
+  connectionOf: "Connection of the {side}"
+  databaseOf: "Database of the {side}"
+  chooseBoth: Choose a connection and a database on both sides to start. Add more connections from the profile menu in the sidebar.
+  sameDatabase: Source and target are the same database. Choose another one on either side.
+  targetLocked: The target connection is locked as read-only, so you can compare but not write. Unlock it from the profile menu in the sidebar.
+  tabStructure: Structure
+  tabData: Data
+  tabQuery: Query both
+  tabHistory: History
+  retry: Try again
+  open: Open
+  load: Load
+  options: Options
+  select: Select
+  table: Table
+  key: Key
+  values: Values
+  size: Size
+  absent: Does not exist here
+  showMore: "Show more ({count} left)"
+
+  compareStructure: Compare structure
+  comparingStructure: Reading both structures…
+  structureHint: Compares schemas, tables, columns, indexes, constraints, types, sequences, views, functions, and triggers.
+  structureSame: Both databases have the same structure.
+  differenceCount: "{count} differences"
+  differenceCount_one: "{count} difference"
+  filterKind: Kind of object
+  searchObjects: Search objects
+  selectObject: "Select {name}"
+  previewSql: "Preview SQL ({count})"
+  reportOnly: Report only
+  change.CREATE: Create
+  change.ALTER: Change
+  change.DROP: Drop
+  changeLabel: Change
+  kind.all: All kinds
+  kind.schema: Schema
+  kind.type: Type
+  kind.sequence: Sequence
+  kind.table: Table
+  kind.column: Column
+  kind.index: Index
+  kind.constraint: Constraint
+  kind.view: View
+  kind.matview: Materialized view
+  kind.function: Function
+  kind.trigger: Trigger
+  kind.policy: Policy
+  kind.rule: Rule
+  kind.extension: Extension
+  manual.extension: Extensions have to be installed by an administrator of the target server.
+  manual.rangeType: Range types are only reported.
+  manual.foreignTable: Foreign tables depend on servers outside the database, so they are only reported.
+  manual.partitioned: Partitioned and inherited tables are only reported.
+  manual.aggregate: Aggregates are only reported.
+  manual.nativeFunction: Functions written in C depend on files on the server, so they are only reported.
+  manual.policy: Row security policies are only reported.
+  manual.rule: Rules are only reported.
+
+  planTitle: Review the SQL
+  planEmpty: The tables already exist, so there is no SQL to run.
+  planDescription: "{count} statements will run on {database}."
+  planDescription_one: "{count} statement will run on {database}."
+  planAdded: "Added because the selection needs them: {items}"
+  planMentioned: "Functions in the selection mention objects the target does not have: {items}"
+  planAddMentioned: Add these objects
+  planSeparate: Statements marked as separate cannot be undone together with the others if something fails.
+  destructive: Removes something
+  outsideTransaction: Separate
+  afterData: After the data
+  confirmDrops: "{count} statements remove objects or data. Type {database} to confirm."
+  confirmDrops_one: "{count} statement removes objects or data. Type {database} to confirm."
+  downloadSql: Download SQL
+  runOn: "Run on {database}"
+
+  modeTables: Whole tables
+  modeSubset: Some rows with relations
+  loadingTables: Reading the tables…
+  noTables: Neither database has tables.
+  searchTables: Search tables
+  selectAllTables: Select all tables
+  sourceRows: Source rows
+  targetRows: Target rows
+  about: "~{value}"
+  notCounted: Unknown
+  notInTarget: Not in target
+  notInSource: Not in source
+  noKey: No key
+  triggerCount: "{count} triggers"
+  triggerCount_one: "{count} trigger"
+  filtered: Filtered
+  someColumns: Some columns
+  masked: Masked
+  compareTables: "Compare data ({count})"
+  compareSubset: Find rows
+  copyTables: "Create and copy missing tables ({count})"
+  optionsOf: "Options of {table}"
+  optionsTitle: "Options for {table}"
+  optionsDescription: Choose which rows and columns to sync and which values to hide.
+  filterLabel: Only rows matching this condition
+  includeColumn: "Include {column}"
+  maskOf: "Mask for {column}"
+  maskHint: The same value is always masked the same way, so masked columns still match between tables.
+  mask.none: Not masked
+  mask.EMAIL: Fake email
+  mask.DIGITS: Other digits
+  mask.NAME: Fake name
+  mask.HASH: Hash
+  mask.NULL: Empty
+
+  subsetHint: Copies the matching rows, every row they refer to, and rows that refer to them.
+  subsetOptionsHint: Use the options of a table below to leave out columns or mask values.
+  subsetTable: Start from table
+  subsetWhere: Rows matching
+  subsetDepth: Levels down
+  subsetDepthHint: "How many levels of rows that refer to the selection come along. With 0, only the rows it needs are copied."
+  chooseTable: Choose a table
+  chooseColumn: Choose a column
+  relations: Extra relations
+  relationsHint: Foreign keys are followed automatically. Add relations the database does not know about.
+  addRelation: Add relation
+  refersTo: refers to
+  relationTable: Table that refers
+  relationColumn: Column that refers
+  relationRefTable: Table referred to
+  relationRefColumn: Column referred to
+
+  queryLabel: Query to run on both databases
+  queryHint: Only reading is allowed. Rows without an equal row on the other side are highlighted.
+  runOnBoth: Run on both
+  resultCount: "{count} rows"
+  resultCount_one: "{count} row"
+  resultTruncated: "First {count} rows"
+  resultUnmatched: "{count} without a match"
+
+  historyEmpty: Nothing has been compared yet.
+  savedSetups: "Saved setups ({count})"
+  savedSetupsTitle: Saved setups
+  savedSetupsDescription: Keeps both databases, the chosen tables, filters, and masks. Passwords are never saved.
+  setupName: Name for the current setup
+  deleteSetup: "Delete {name}"
+
+  backToSetup: Back
+  stop: Stop
+  resume: Continue
+  deleteJob: Remove from history
+  status.RUNNING: Running
+  status.READY: Compared
+  status.STOPPED: Stopped
+  status.FAILED: Failed
+  status.DONE: Done
+  stage.STRUCTURE: Changing the structure…
+  stage.COMPARE: Comparing rows…
+  stage.WRITE: Writing rows…
+  stage.DELETE: Deleting extra rows…
+  stage.FINISH: Finishing…
+  statementProgress: "{done} of {count} statements have run."
+  dataSame: The compared data is the same on both sides.
+  compared: Compared
+  toInsert: New
+  toUpdate: Changed
+  extra: Only in target
+  written: Written
+  inserted: "{count} added"
+  updated: "{count} updated"
+  deleted: "{count} deleted"
+  skipped: "{count} left alone"
+  viewRows: View rows
+  notCompared: Not compared
+  backupIn: "Backup: {table}"
+
+  writeTitle: "Write to {database}"
+  writeInsert: "Add new rows ({count})"
+  writeInsertHint: Rows the target does not have.
+  writeUpdate: "Overwrite changed rows ({count})"
+  writeUpdateHint: Rows whose values differ from the source.
+  writeDelete: "Delete rows only in the target ({count})"
+  writeDeleteHint: Makes the target an exact copy.
+  writeBackup: Keep a copy of replaced rows
+  writeBackupHint: Saved in the whodb_backup schema of the target.
+  triggersLabel: "These tables have active triggers: {tables}"
+  chooseTriggers: Choose what the triggers do
+  triggers.RUN: Let the triggers run
+  triggers.DISABLE: Turn the triggers off while writing
+  triggers.SKIP: Leave these tables out
+  triggersHint.RUN: Triggers may change other tables or call other services for every row.
+  triggersHint.DISABLE: Needs the owner of the table and locks it while each batch is written.
+  triggersHint.SKIP: The other tables are still written.
+  confirmDelete: "Type {database} to confirm deleting rows."
+  writeRun: "Write {count} tables"
+  writeRun_one: "Write {count} table"
+
+  rowsTitle: "Differing rows of {table}"
+  rowsDescription: Changed values show the target's value first, then the source's.
+  rowsNone: No differing rows here. They may have changed since the comparison.
+  firstRows: Back to the first rows
+  nextRows: Next rows
+  rowChange.CREATE: New
+  rowChange.ALTER: Changed
+  rowChange.DROP: Only in target
+
+  note.missingSource: The table does not exist in the source.
+  note.missingTarget: The table does not exist in the target. Create it first, or use the copy button.
+  note.noReadAccess: One of the logins may not read this table.
+  note.noKey: This table has no primary key, so its rows can only be replaced all at once.
+  note.keyTypeDiffers: "The key has another type on each side: {items}"
+  note.filterNeedsKey: A table without a primary key cannot be filtered.
+  note.invalidMask: "The mask does not fit this column: {items}"
+  note.sourceOnlyColumns: "Columns missing from the target are left out: {items}"
+  note.targetOnlyColumns: "Columns missing from the source keep their value: {items}"
+  note.requiredColumnsMissing: "New rows cannot be added because these columns need a value: {items}"
+  note.typeDiffers: "Columns with another type on each side: {items}"
+  note.changedSincePreview: Some target rows changed after the comparison and were left alone. Compare again to see them.
+  note.replaceNeeded: Without a primary key, all rows have to be replaced. Allow both adding and deleting to do that.
+  note.noWriteAccess: The target login may not write to this table.
+  note.notOwner: Only the owner of the table can turn its triggers off.
+  note.triggersSkipped: Left out because it has active triggers.
+  note.uniqueConflict: Some rows were left out because another row already uses a unique value.
+  note.stillInSource: Some rows were kept because they exist in the source outside the filter.
+  note.sequenceNotAdvanced: "Could not move the sequence past the new rows: {items}"
+  note.noCommonColumns: The tables have no column in common.
+  note.unknownColumns: "These columns do not exist: {items}"

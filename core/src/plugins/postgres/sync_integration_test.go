@@ -318,6 +318,9 @@ func TestSyncStructureAltersInPlace(t *testing.T) {
 		ALTER TABLE hr.department DROP CONSTRAINT department_name_key, ADD CONSTRAINT department_name_key UNIQUE (name, parent_id)`)
 	target.exec(t, `UPDATE employee SET level = 3`)
 	plan := syncStructure(t, manager, source, target, nil)
+	if len(plan.Added) != 0 {
+		t.Errorf("chosen objects are reported as added: %v", plan.Added)
+	}
 	assertSameSchema(t, source, target)
 	if !slices.ContainsFunc(plan.Statements, func(s dbsync.Statement) bool { return s.OutsideTransaction }) {
 		t.Error("enum labels must be added outside the transaction")
@@ -389,9 +392,27 @@ func TestSyncDataRoundTrip(t *testing.T) {
 	if typed.ToInsert != 2502 || typed.ToUpdate != 1 || typed.Extra != 2 || job.Tables[1].ToInsert != 0 {
 		t.Fatalf("unexpected comparison: %+v", typed.Counts)
 	}
-	page, err := manager.RowDifferences(t.Context(), job.ID, 0, 0, source.Side, target.Side)
-	if err != nil || len(page.Rows) != 100 || !page.Truncated || page.Rows[0].Change != dbsync.ChangeAlter || *page.Rows[0].Target[slices.Index(page.Columns, "v")] != "old" {
-		t.Fatalf("unexpected row differences: %v %+v", err, page)
+	seen := map[string]int{}
+	changes := map[dbsync.ChangeKind]int{}
+	for next := ""; ; {
+		page, err := manager.RowDifferences(t.Context(), job.ID, 0, next, source.Side, target.Side)
+		if err != nil || len(page.Rows) == 0 || len(page.Rows) > 100 {
+			t.Fatalf("unexpected row differences: %v %+v", err, page)
+		}
+		for _, row := range page.Rows {
+			values := row.Source
+			if values == nil {
+				values = row.Target
+			}
+			seen[*values[slices.Index(page.Columns, "id")]+*values[slices.Index(page.Columns, "part")]]++
+			changes[row.Change]++
+		}
+		if next = page.Next; next == "" {
+			break
+		}
+	}
+	if len(seen) != 2505 || changes[dbsync.ChangeCreate] != 2502 || changes[dbsync.ChangeAlter] != 1 || changes[dbsync.ChangeDrop] != 2 {
+		t.Fatalf("paging through the rows lost or repeated some: %d %v", len(seen), changes)
 	}
 	job = writeJob(t, manager, source, target, job.ID, jobs.Options{Insert: true, Update: true, Backup: true})
 	if job.Status != jobs.StatusDone {

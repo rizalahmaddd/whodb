@@ -1,0 +1,217 @@
+fragment SourceSyncJobFields on SourceSyncJob {
+  Id
+  Status
+  Stage
+  Error
+  Source {
+    ConnectionId
+    Label
+    Database
+  }
+  Target {
+    ConnectionId
+    Label
+    Database
+  }
+  Statements
+  StatementsDone
+  HasData
+  Writing
+  CreatedAt
+  UpdatedAt
+  Tables {
+    Ordinal
+    Id
+    State
+    Error
+    Keyed
+    Blocked
+    Triggers
+    Backup
+    Notes {
+      Code
+      Items
+    }
+    Compared
+    ToInsert
+    ToUpdate
+    Extra
+    Inserted
+    Updated
+    Deleted
+    Skipped
+  }
+}
+
+query SourceSyncDifferences($from: SourceSyncSideInput!, $to: SourceSyncSideInput!) {
+  SourceSyncDifferences(from: $from, to: $to) {
+    Id
+    Kind
+    Schema
+    Name
+    Table
+    Change
+    Source
+    Target
+    Manual
+  }
+}
+
+query SourceSyncPlan($from: SourceSyncSideInput!, $to: SourceSyncSideInput!, $items: [String!]!, $copyTables: [String!]) {
+  SourceSyncPlan(from: $from, to: $to, items: $items, copyTables: $copyTables) {
+    Hash
+    Items
+    Tables
+    Statements {
+      SQL
+      Items
+      AfterData
+      OutsideTransaction
+      Destructive
+    }
+    Added
+    Mentioned
+  }
+}
+
+query SourceSyncTables($from: SourceSyncSideInput!, $to: SourceSyncSideInput!) {
+  SourceSyncTables(from: $from, to: $to) {
+    Id
+    Schema
+    Name
+    InSource
+    InTarget
+    SourceRows
+    TargetRows
+    SourceBytes
+    Keyed
+    Triggers
+    Columns {
+      Name
+      Type
+      Key
+      Text
+      Nullable
+    }
+  }
+}
+
+query SourceSyncJobs {
+  SourceSyncJobs {
+    ...SourceSyncJobFields
+  }
+}
+
+query SourceSyncJob($id: String!) {
+  SourceSyncJob(id: $id) {
+    ...SourceSyncJobFields
+  }
+}
+
+query SourceSyncRowDifferences($id: String!, $table: Int!, $after: String) {
+  SourceSyncRowDifferences(id: $id, table: $table, after: $after) {
+    Columns
+    Key
+    Rows {
+      Change
+      Source
+      Target
+    }
+    Next
+  }
+}
+
+query SourceSyncQuery($from: SourceSyncSideInput!, $to: SourceSyncSideInput!, $query: String!) {
+  SourceSyncQuery(from: $from, to: $to, query: $query) {
+    Source {
+      Columns
+      Rows
+      Truncated
+      Unmatched
+    }
+    Target {
+      Columns
+      Rows
+      Truncated
+      Unmatched
+    }
+  }
+}
+
+query SourceSyncProfiles {
+  SourceSyncProfiles {
+    Id
+    Name
+    Source {
+      ConnectionId
+      Label
+      Database
+    }
+    Target {
+      ConnectionId
+      Label
+      Database
+    }
+    Setup
+  }
+}
+
+mutation SetSourceConnectionReadOnly($id: String!, $readOnly: Boolean!) {
+  SetSourceConnectionReadOnly(id: $id, readOnly: $readOnly) {
+    Status
+  }
+}
+
+mutation StartSourceSync($from: SourceSyncSideInput!, $to: SourceSyncSideInput!, $request: SourceSyncRequestInput!, $confirmation: String) {
+  StartSourceSync(from: $from, to: $to, request: $request, confirmation: $confirmation) {
+    ...SourceSyncJobFields
+  }
+}
+
+mutation WriteSourceSync($id: String!, $options: SourceSyncOptionsInput!, $confirmation: String) {
+  WriteSourceSync(id: $id, options: $options, confirmation: $confirmation) {
+    ...SourceSyncJobFields
+  }
+}
+
+mutation StopSourceSync($id: String!) {
+  StopSourceSync(id: $id) {
+    ...SourceSyncJobFields
+  }
+}
+
+mutation ResumeSourceSync($id: String!) {
+  ResumeSourceSync(id: $id) {
+    ...SourceSyncJobFields
+  }
+}
+
+mutation DeleteSourceSync($id: String!) {
+  DeleteSourceSync(id: $id) {
+    Status
+  }
+}
+
+mutation SaveSourceSyncProfile($from: SourceSyncSideInput!, $to: SourceSyncSideInput!, $name: String!, $setup: String!) {
+  SaveSourceSyncProfile(from: $from, to: $to, name: $name, setup: $setup) {
+    Id
+    Name
+    Setup
+    Source {
+      ConnectionId
+      Label
+      Database
+    }
+    Target {
+      ConnectionId
+      Label
+      Database
+    }
+  }
+}
+
+mutation DeleteSourceSyncProfile($id: String!) {
+  DeleteSourceSyncProfile(id: $id) {
+    Status
+  }
+}

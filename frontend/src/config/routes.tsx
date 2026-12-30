@@ -45,6 +45,7 @@ const ChatPage = lazy(() => import("../pages/chat/chat").then(m => ({ default: m
 const SettingsPage = __WHODB_EDITION__ === "ce"
     ? lazy(() => import("../pages/settings/settings").then(m => ({ default: m.SettingsPage })))
     : null;
+const SyncPage = lazy(() => import("../pages/sync/sync").then(m => ({ default: m.SyncPage })));
 const ContactUsPage = lazy(() => import("../pages/contact-us/contact-us").then(m => ({ default: m.ContactUsPage })));
 const ChatRouteComponent: FC = () => {
     const Agent = getComponent('sql-agent');
@@ -122,6 +123,11 @@ export const InternalRoutes = {
         name: "Scratchpad",
         path: "/scratchpad",
         component: <SourceSurfaceRoute surface="scratchpad" component={<LazyRoute component={RawExecutePage} />} />,
+    },
+    Sync: {
+        name: "Sync",
+        path: "/sync",
+        component: <LazyRoute component={SyncPage} />,
     },
     Chat: {
         name: "Chat",

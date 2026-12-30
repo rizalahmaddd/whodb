@@ -75,7 +75,7 @@ func (p *PostgresPlugin) PlanStructure(source, target *dbsync.Structure, items [
 		return nil, err
 	}
 
-	plan := &dbsync.Plan{Statements: planner.enumAdditions(), Added: planner.added}
+	plan := &dbsync.Plan{Statements: planner.enumAdditions(), Added: slices.DeleteFunc(planner.added, func(id string) bool { return slices.Contains(items, id) })}
 	plan.Statements = append(plan.Statements, planner.drops()...)
 	plan.Statements = append(plan.Statements, planner.creations()...)
 	plan.Mentioned = planner.mentioned()

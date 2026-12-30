@@ -57,6 +57,10 @@ export interface SourceContractState extends SourceContractFlags {
     supportsMultiStatement: boolean;
     /** Whether the source supports SQL import (single or multi-statement). */
     supportsSqlImport: boolean;
+    /** Whether a connection can be locked so that it refuses every write. */
+    supportsReadOnlyLock: boolean;
+    /** Whether the source can be compared and synced with another database. */
+    supportsSync: boolean;
     /** Whether row pagination is restricted to sequential Next/Prev navigation. */
     sequentialPaginationOnly: boolean;
     /** Source-owned explain mode for CLI/UI query planning. */
@@ -108,6 +112,8 @@ export function useSourceContract(sourceType: string | undefined): SourceContrac
             profileLabelStrategy: traits?.presentation.profileLabelStrategy ?? SourceProfileLabelStrategy.Default,
             schemaFidelity: traits?.presentation.schemaFidelity ?? SourceSchemaFidelity.Exact,
             supportsAnalyze: traits?.query.supportsAnalyze ?? false,
+            supportsReadOnlyLock: traits?.query.supportsReadOnlyExecution ?? false,
+            supportsSync: traits?.query.supportsSync ?? false,
             explainMode: traits?.query.explainMode ?? SourceQueryExplainMode.None,
             supportsMockDataRelations: traits?.mockData.supportsRelationalDependencies ?? true,
             columnMetadataFidelity: traits?.metadata.columns ?? SourceMetadataFidelity.Unknown,

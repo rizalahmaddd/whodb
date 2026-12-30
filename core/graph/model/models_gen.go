@@ -684,11 +684,10 @@ type SourceSyncRow struct {
 }
 
 type SourceSyncRowPage struct {
-	Columns   []string         `json:"Columns"`
-	Key       []string         `json:"Key"`
-	Rows      []*SourceSyncRow `json:"Rows"`
-	Truncated bool             `json:"Truncated"`
-	NextChunk *string          `json:"NextChunk,omitempty"`
+	Columns []string         `json:"Columns"`
+	Key     []string         `json:"Key"`
+	Rows    []*SourceSyncRow `json:"Rows"`
+	Next    *string          `json:"Next,omitempty"`
 }
 
 type SourceSyncSide struct {

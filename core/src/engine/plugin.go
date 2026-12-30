@@ -53,7 +53,10 @@ type PluginConfig struct {
 	// ReadOnly asks the plugin to execute the statement with writes refused by
 	// the engine. Callers set it only for statements they have already classified
 	// as reads, so it is a second line of defense rather than the primary gate.
-	ReadOnly              bool
+	ReadOnly bool
+	// Locked marks a statement typed by the person who locked the connection as
+	// read-only, which allows any plain read instead of the strict grammar.
+	Locked                bool
 	UpsertPKColumns       []string // PK columns for ON CONFLICT DO UPDATE; non-nil = upsert mode
 	SkipConflictPKColumns []string // PK columns for ON CONFLICT DO NOTHING (append mode — skip duplicate rows)
 }

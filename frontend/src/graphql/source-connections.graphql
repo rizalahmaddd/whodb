@@ -2,6 +2,7 @@ query SourceConnections {
   SourceConnections {
     Id
     Name
+    ReadOnly
     SourceType
     Hostname
     Port

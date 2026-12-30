@@ -12,7 +12,7 @@ import (
 // Unsupported sources and grammar never fall back to ordinary execution.
 func ReadOnlyConfig(config *engine.PluginConfig, query string) (*engine.PluginConfig, error) {
 	cls := sqlguard.Classify(query)
-	if cls.Mutating {
+	if cls.Mutating && (!config.Locked || !sqlguard.IsPlainRead(query)) {
 		return nil, fmt.Errorf("read-only query rejected: %s", cls.Reason)
 	}
 	spec, ok := sourcecatalog.Find(config.Credentials.Type)

@@ -21,6 +21,8 @@ query SourceTypes {
         supportsStreaming: SupportsStreaming
         supportsMultiStatement: SupportsMultiStatement
         supportsSqlImport: SupportsSqlImport
+        supportsReadOnlyExecution: SupportsReadOnlyExecution
+        supportsSync: SupportsSync
         explainMode: ExplainMode
         sequentialPaginationOnly: SequentialPaginationOnly
       }

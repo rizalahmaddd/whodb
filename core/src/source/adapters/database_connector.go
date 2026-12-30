@@ -421,7 +421,7 @@ func (s *DatabaseSession) RunQuery(ctx context.Context, sql string, params ...an
 		return nil, err
 	}
 	if s.credentials.ReadOnly {
-		return s.RunReadOnlyQuery(ctx, sql, params...)
+		return s.runLockedQuery(ctx, sql, params...)
 	}
 
 	config := s.pluginConfig(ctx, nil)
@@ -436,11 +436,26 @@ func (s *DatabaseSession) RunReadOnlyQuery(ctx context.Context, sql string, para
 	if !s.spec.Traits.Query.SupportsReadOnlyExecution {
 		return nil, fmt.Errorf("protected read-only execution is not supported for %s", s.spec.Label)
 	}
-	config, err := plugins.ReadOnlyConfig(s.pluginConfig(ctx, nil), sql)
+	return s.runProtected(s.pluginConfig(ctx, nil), sql, params...)
+}
+
+// runLockedQuery executes SQL of a person who locked the connection against
+// their own mistakes.
+func (s *DatabaseSession) runLockedQuery(ctx context.Context, sql string, params ...any) (*source.RowsResult, error) {
+	if !s.spec.Traits.Query.SupportsReadOnlyExecution {
+		return nil, ErrReadOnlyConnection
+	}
+	config := s.pluginConfig(ctx, nil)
+	config.Locked = true
+	return s.runProtected(config, sql, params...)
+}
+
+func (s *DatabaseSession) runProtected(config *engine.PluginConfig, sql string, params ...any) (*source.RowsResult, error) {
+	protected, err := plugins.ReadOnlyConfig(config, sql)
 	if err != nil {
 		return nil, err
 	}
-	return s.plugin.RawExecute(config, sql, params...)
+	return s.plugin.RawExecute(protected, sql, params...)
 }
 
 // RunQueryStream executes a query through the active source session's
@@ -478,7 +493,7 @@ func (s *DatabaseSession) RunScript(ctx context.Context, script string, multiSta
 		return nil, engine.ErrMultiStatementUnsupported
 	}
 	if s.credentials.ReadOnly {
-		return s.RunReadOnlyQuery(ctx, script, params...)
+		return s.runLockedQuery(ctx, script, params...)
 	}
 
 	config := s.pluginConfig(ctx, nil)
