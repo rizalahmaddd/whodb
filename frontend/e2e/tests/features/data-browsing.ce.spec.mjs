@@ -59,6 +59,31 @@ test.describe('Browsing and editing table data', () => {
         expect((await header.locator('.ce-column-type').boundingBox()).y).toBeGreaterThanOrEqual(name.y + name.height - 1);
     });
 
+    test('leaves the sort order behind when another table opens', async ({ page }) => {
+        const requests = [];
+        page.on('request', request => {
+            const body = request.url().endsWith('/api/query') ? request.postDataJSON() : null;
+            if (body?.operationName === 'GetStorageUnitRows') requests.push(body.variables);
+        });
+        const header = page.locator('[data-testid="column-header-title"]');
+        await header.click();
+        await expect.poll(() => requests.at(-1)?.sort?.[0]).toMatchObject({ Column: 'title', Direction: 'ASC' });
+        await header.click();
+        await expect.poll(() => requests.at(-1)?.sort?.[0]).toMatchObject({ Column: 'title', Direction: 'DESC' });
+        await expect(page.locator('[data-row-idx="0"]')).toContainText('shift 9');
+        await header.click();
+        await expect(page.locator('[data-row-idx="0"]')).toContainText('shift 1');
+        await header.click();
+        await expect.poll(() => requests.at(-1)?.sort?.length).toBe(1);
+
+        requests.length = 0;
+        await page.locator('[data-testid="schema-viewer"]').getByText('filler_1', { exact: true }).click();
+        await expect(page.locator('[data-testid="column-header-id"]')).toBeVisible();
+        await expect(header).toHaveCount(0);
+        expect(requests.length).toBeGreaterThan(0);
+        expect(requests.filter(request => request.sort?.length || request.pageOffset)).toEqual([]);
+    });
+
     test('offers pickers that fit the column type and saves their values', async ({ page }) => {
         await page.locator('[data-row-idx="0"] td').nth(2).click({ button: 'right' });
         await page.locator('[data-testid="context-menu-edit-row"]').click();

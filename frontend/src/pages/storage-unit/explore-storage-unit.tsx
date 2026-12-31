@@ -239,6 +239,7 @@ export const ExploreStorageUnit: FC = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const [whereCondition, setWhereCondition] = useState<WhereCondition | undefined>(savedConditions?.whereCondition);
     const [sortConditions, setSortConditions] = useState<SortCondition[]>(savedConditions?.sortConditions ?? []);
+    const sortConditionsRef = useRef(sortConditions);
     const [isScratchpadOpen, setIsScratchpadOpen] = useState(false);
     const [tableActionsTarget, setTableActionsTarget] = useState<HTMLDivElement | null>(null);
 
@@ -443,7 +444,7 @@ export const ExploreStorageUnit: FC = () => {
             variables: {
                 ref,
                 where: mergedCondition,
-                sort: sortConditions.length > 0 ? sortConditions : undefined,
+                sort: sortConditionsRef.current.length > 0 ? sortConditionsRef.current : undefined,
                 pageSize,
                 pageOffset: pageOffset ?? (currentPage - 1) * pageSize,
             },
@@ -453,7 +454,7 @@ export const ExploreStorageUnit: FC = () => {
                 setRows(result.data.Row);
             }
         });
-    }, [current, currentPage, currentTableName, currentUnitRef, getStorageUnitRows, isTabularObject, item, pageSize, schema, searchCondition, sortConditions, unitName]);
+    }, [current, currentPage, currentTableName, currentUnitRef, getStorageUnitRows, isTabularObject, item, pageSize, schema, searchCondition, unitName]);
 
     const handleQuery = useCallback(() => {
         setCurrentPage(1);
@@ -475,7 +476,11 @@ export const ExploreStorageUnit: FC = () => {
         } else {
             newSort = sortConditions.filter(s => s.Column !== columnName);
         }
+        sortConditionsRef.current = newSort;
         setSortConditions(newSort);
+        if (newSort.length === 0) {
+            handleSubmitRequest();
+        }
         if (conditionKey) {
             dispatch(ExploreConditionsActions.setExploreConditions({
                 key: conditionKey,
@@ -483,7 +488,7 @@ export const ExploreStorageUnit: FC = () => {
                 sortConditions: newSort,
             }));
         }
-    }, [sortConditions, conditionKey, whereCondition, dispatch]);
+    }, [sortConditions, conditionKey, whereCondition, dispatch, handleSubmitRequest]);
 
     const handleRowUpdate = useCallback(
         (
@@ -569,11 +574,12 @@ export const ExploreStorageUnit: FC = () => {
         const restoredSort = savedConditions?.sortConditions ?? [];
         setWhereCondition(restoredWhere);
         whereConditionRef.current = restoredWhere;
+        sortConditionsRef.current = restoredSort;
         setSortConditions(restoredSort);
 
         // Fetch fresh data for tabular objects only.
         if (isTabularObject) {
-            handleSubmitRequest();
+            handleSubmitRequest(0);
         }
         setCode(initialScratchpadQuery);
     // eslint-disable-next-line react-hooks/exhaustive-deps
