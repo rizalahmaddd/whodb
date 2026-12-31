@@ -22,7 +22,7 @@ ARG IMAGE_VARIANT=default
 FROM node:26.15.0-alpine3.24 AS build-stage
 RUN npm i -g pnpm@11.15.1
 WORKDIR /app
-COPY ./frontend/package.json ./frontend/pnpm-lock.yaml ./
+COPY ./frontend/package.json ./frontend/pnpm-lock.yaml ./frontend/pnpm-workspace.yaml ./frontend/.npmrc ./
 ARG USE_PREBUILT_FRONTEND=false
 # Skip test framework browser downloads - not needed for production builds
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
