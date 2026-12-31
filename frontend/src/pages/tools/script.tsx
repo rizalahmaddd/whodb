@@ -48,6 +48,7 @@ export const ScriptPage: FC = () => {
     const [busy, setBusy] = useState(false);
     const items = useMemo(() => [...selection].flatMap(([id, names]) => [...names].map(name => ({ ConnectionId: id, Database: name }))), [selection]);
     const connectionCount = [...selection.values()].filter(names => names.size > 0).length;
+    const elsewhere = [...selection].some(([id, names]) => id !== connectionId && names.size > 0);
     const writes = mode !== SourceScriptMode.DryRun;
     const locked = [...selection].some(([id, names]) => names.size > 0 && connections.isLocked(id));
     const mustConfirm = writes && items.length > 1;
@@ -69,7 +70,7 @@ export const ScriptPage: FC = () => {
         <ToolPage tool="script" kinds={[SourceTaskKind.Script]}>
             <ConnectionPicker connections={connections} value={connectionId} onChange={setChosen} label={t('connection')} />
             <DatabaseList databases={databases} loading={loading} selected={selection.get(connectionId) ?? new Set()} onChange={(names) => { setSelection(new Map(selection).set(connectionId, names)); setConfirmation(''); }} />
-            {connectionCount > 1 && <p className="text-sm text-muted-foreground" data-testid="script-total">{t('scriptTotal', { count: items.length, connections: connectionCount })}</p>}
+            {elsewhere && <p className="text-sm text-muted-foreground" data-testid="script-total">{t('scriptTotal', { count: items.length, connections: connectionCount })}</p>}
             <div className="flex flex-col gap-2">
                 <Label htmlFor="tool-script">SQL</Label>
                 <TextArea id="tool-script" className="min-h-40 font-mono text-sm" value={script} onChange={(event) => { setScript(event.target.value); }} spellCheck={false} data-testid="script-sql" />

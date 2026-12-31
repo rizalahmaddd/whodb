@@ -30,7 +30,10 @@ import (
 	"github.com/clidey/whodb/core/src/source"
 )
 
-const scheduleTick = 15 * time.Second
+const (
+	scheduleTick = 15 * time.Second
+	cleanupEvery = 24 * time.Hour
+)
 
 // Unit is how often a schedule repeats.
 type Unit string
@@ -80,6 +83,17 @@ func (c *Cadence) Next(now time.Time) (time.Time, error) {
 	return time.Time{}, errors.New("no run is due within a week")
 }
 
+// following returns the first run after now on the grid that planned lies on, so
+// that starting a little late does not add up over the days.
+func (c *Cadence) following(planned, now time.Time) (time.Time, error) {
+	next, err := c.Next(now)
+	if err != nil || c.Unit != UnitHours {
+		return next, err
+	}
+	every := time.Duration(c.Every) * time.Hour
+	return planned.Add(now.Sub(planned).Truncate(every) + every), nil
+}
+
 // Schedule starts a task again and again.
 type Schedule struct {
 	ID      string    `json:"-"`
@@ -89,8 +103,10 @@ type Schedule struct {
 	Enabled bool      `json:"-"`
 	NextRun time.Time `json:"-"`
 	// LastTaskID and LastError describe the latest attempt to start.
-	LastTaskID string     `json:"lastTaskId,omitempty"`
-	LastError  string     `json:"lastError,omitempty"`
+	LastTaskID string `json:"lastTaskId,omitempty"`
+	LastError  string `json:"lastError,omitempty"`
+	// LastStatus is empty once the task of the last run was deleted.
+	LastStatus Status     `json:"-"`
 	LastRun    *time.Time `json:"lastRun,omitempty"`
 }
 
@@ -98,12 +114,14 @@ type schedulePayload struct {
 	Schedule
 	// Credentials keep a schedule running without a browser session.
 	Credentials []*source.Credentials `json:"credentials"`
+
+	createdAt time.Time
 }
 
 func (m *Manager) schedule(row *scheduleRow) (*schedulePayload, error) {
 	payload := &schedulePayload{}
 	err := m.store.open(row.Payload, payload)
-	payload.ID, payload.Enabled, payload.NextRun = row.ID, row.Enabled, row.NextRunAt
+	payload.ID, payload.Enabled, payload.NextRun, payload.createdAt = row.ID, row.Enabled, row.NextRunAt, row.CreatedAt
 	return payload, err
 }
 
@@ -157,15 +175,15 @@ func (m *Manager) SaveSchedule(logins []Login, schedule *Schedule) (*Schedule, e
 	payload.Enabled, payload.NextRun = true, next
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	row := &scheduleRow{ID: payload.ID, Enabled: true, NextRunAt: next}
 	if stored, err := m.scheduleByID(payload.ID); err == nil {
+		payload.Enabled, row.Enabled, row.CreatedAt = stored.Enabled, stored.Enabled, stored.createdAt
 		payload.LastTaskID, payload.LastError, payload.LastRun = stored.LastTaskID, stored.LastError, stored.LastRun
 	}
-	sealed, err := m.store.seal(payload)
-	if err != nil {
+	if row.Payload, err = m.store.seal(payload); err != nil {
 		return nil, err
 	}
 	err = m.store.db.Transaction(func(tx *gorm.DB) error {
-		row := &scheduleRow{ID: payload.ID, Enabled: true, NextRunAt: next, Payload: sealed}
 		if err := tx.Save(row).Error; err != nil {
 			return err
 		}
@@ -186,7 +204,26 @@ func (m *Manager) Schedules(access []string) ([]*Schedule, error) {
 			schedules = append(schedules, &payload.Schedule)
 		}
 	}
-	return schedules, nil
+	return schedules, m.addLastStatus(schedules)
+}
+
+func (m *Manager) addLastStatus(schedules []*Schedule) error {
+	ids := make([]string, 0, len(schedules))
+	for _, schedule := range schedules {
+		ids = append(ids, schedule.LastTaskID)
+	}
+	var rows []taskRow // bounded: one per schedule
+	if err := m.store.db.Select("id", "status").Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		return err
+	}
+	for i := range rows {
+		for _, schedule := range schedules {
+			if schedule.LastTaskID == rows[i].ID {
+				schedule.LastStatus = rows[i].Status
+			}
+		}
+	}
+	return nil
 }
 
 // ScheduleWrites lists the logins a schedule writes through.
@@ -305,14 +342,19 @@ func (m *Manager) pauseWrites(access string) error {
 }
 
 func (m *Manager) watchSchedules(ctx context.Context) {
-	ticker := time.NewTicker(scheduleTick)
+	ticker, cleanup := time.NewTicker(scheduleTick), time.NewTicker(cleanupEvery)
 	defer ticker.Stop()
+	defer cleanup.Stop()
 	for {
 		m.RunDue(time.Now())
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+		case <-cleanup.C:
+			if err := errors.Join(m.store.deleteOldTasks(), m.syncs.DeleteOld()); err != nil {
+				log.WithError(err).Warn("Failed to delete old tasks")
+			}
 		}
 	}
 }
@@ -336,7 +378,7 @@ func (m *Manager) RunDue(now time.Time) {
 		if err != nil {
 			log.WithError(err).Warn("Failed to start a scheduled task")
 		}
-		next, err := payload.Cadence.Next(now)
+		next, err := payload.Cadence.following(rows[i].NextRunAt, now)
 		if err == nil {
 			err = m.store.db.Model(&scheduleRow{}).Where("id = ? AND next_run_at = ?", rows[i].ID, rows[i].NextRunAt).Update("next_run_at", next).Error
 		}

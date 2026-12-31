@@ -583,3 +583,6 @@ func (m *Manager) DeleteProfile(id string, access []string) error {
 	}
 	return deleted.Error
 }
+
+// DeleteOld removes the jobs that ended a long time ago.
+func (m *Manager) DeleteOld() error { return m.store.deleteOldJobs() }

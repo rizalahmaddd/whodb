@@ -291,7 +291,12 @@ func sourceSyncPlan(ctx context.Context, sourceInput, targetInput model.SourceSy
 	if err != nil {
 		return nil, err
 	}
-	mapped := &model.SourceSyncPlan{Hash: plan.Hash, Items: nonNil(items), Tables: tables, Statements: []*model.SourceSyncStatement{}, Added: nonNil(plan.Added), Mentioned: nonNil(plan.Mentioned)}
+	// A table that is not created cannot receive rows either.
+	tables = slices.DeleteFunc(tables, plan.SkipsTable)
+	mapped := &model.SourceSyncPlan{Hash: plan.Hash, Items: nonNil(items), Tables: tables, Statements: []*model.SourceSyncStatement{}, Added: nonNil(plan.Added), Mentioned: nonNil(plan.Mentioned), Skipped: []*model.SourceSyncSkippedItem{}}
+	for _, skipped := range plan.Skipped {
+		mapped.Skipped = append(mapped.Skipped, &model.SourceSyncSkippedItem{ID: skipped.ID, Cause: skipped.Cause, Reason: skipped.Reason})
+	}
 	for i := range plan.Statements {
 		s := &plan.Statements[i]
 		mapped.Statements = append(mapped.Statements, &model.SourceSyncStatement{

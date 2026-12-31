@@ -49,7 +49,8 @@ export const HealthPage: FC = () => {
     const [side, setSide] = useState({ ConnectionId: connections.current?.Id ?? '', Database: connections.current?.Database ?? '' });
     const { databases, loading: listing, error: listError } = useDatabases(side.ConnectionId);
     const { data, loading, error, refetch } = useQuery(SourceDatabaseHealthDocument, { variables: { side }, skip: !side.ConnectionId || !side.Database, fetchPolicy: 'network-only' });
-    useAfterTask(useCallback(() => { void refetch(); }, [refetch]));
+    const chosen = Boolean(side.ConnectionId && side.Database);
+    useAfterTask(useCallback(() => { if (chosen) void refetch(); }, [chosen, refetch]));
     const health = data?.SourceDatabaseHealth;
     const locked = connections.isLocked(side.ConnectionId);
     const [busy, setBusy] = useState(false);
@@ -113,7 +114,12 @@ export const HealthPage: FC = () => {
                                         <td className="text-right tabular-nums">{table.DeadRows.toLocaleString()}</td>
                                         <td className="text-xs">{date(table.LastVacuum)}</td>
                                         <td className="text-xs">{date(table.LastAnalyze)}</td>
-                                        <td><Button size="sm" variant="outline" disabled={locked || busy} onClick={() => { void maintain(SourceMaintenanceAction.Vacuum, table.Schema, table.Name); }}>VACUUM</Button></td>
+                                        <td>
+                                            <div className="flex justify-end gap-2">
+                                                <Button size="sm" variant="outline" disabled={locked || busy} onClick={() => { void maintain(SourceMaintenanceAction.Vacuum, table.Schema, table.Name); }}>VACUUM</Button>
+                                                {table.IndexBytes > 0 && <Button size="sm" variant="outline" disabled={locked || busy} onClick={() => { void maintain(SourceMaintenanceAction.Reindex, table.Schema, table.Name); }} title={t('reindexHint')} data-testid="health-reindex">REINDEX</Button>}
+                                            </div>
+                                        </td>
                                     </tr>
                                 ))}
                                 {health.Tables.length === 0 && <tr><td colSpan={8} className="text-muted-foreground">{t('noTables')}</td></tr>}

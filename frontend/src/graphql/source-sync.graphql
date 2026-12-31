@@ -73,6 +73,11 @@ query SourceSyncPlan($from: SourceSyncSideInput!, $to: SourceSyncSideInput!, $it
     }
     Added
     Mentioned
+    Skipped {
+      Id
+      Cause
+      Reason
+    }
   }
 }
 

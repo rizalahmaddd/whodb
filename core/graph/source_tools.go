@@ -306,14 +306,18 @@ func sourceRolePlan(ctx context.Context, connectionID string, input *model.Sourc
 	return mapped, nil
 }
 
-func changeSourceRole(ctx context.Context, connectionID string, input *model.SourceRoleChangeInput) (*model.StatusResponse, error) {
+func changeSourceRole(ctx context.Context, connectionID string, input *model.SourceRoleChangeInput) (*model.SourceRoleChangeResult, error) {
 	start := time.Now()
+	var warnings []string
 	connection, statements, err := planRoleChange(ctx, connectionID, input, true)
 	if err == nil {
-		err = connection.Tools.ApplyRoleChange(ctx, connection.Config, statements)
+		warnings, err = connection.Tools.ApplyRoleChange(ctx, connection.Config, statements)
 	}
 	recordTool(ctx, "change_role", start, err, map[string]any{"role_action": string(input.Action), "databases": len(input.Databases)})
-	return status(true, err)
+	if err != nil {
+		return nil, err
+	}
+	return &model.SourceRoleChangeResult{Warnings: nonNil(warnings)}, nil
 }
 
 func sourceNameSearch(ctx context.Context, connectionID string, databases []string, term string) (*model.SourceNameSearch, error) {
@@ -571,10 +575,22 @@ func specLabels(spec *tasks.Spec, held connectionsByLogin) (from, to string) {
 	return from, to
 }
 
+func itemNames(items []tasks.Item) []string {
+	names := make([]string, 0, len(items))
+	for i := range items {
+		name := items[i].Database
+		if items[i].Target != "" && items[i].Target != name {
+			name += " → " + items[i].Target
+		}
+		names = append(names, name)
+	}
+	return names
+}
+
 func taskToModel(task *tasks.Task, held connectionsByLogin) *model.SourceTask {
 	spec := &task.Spec
 	mapped := &model.SourceTask{
-		ID: task.ID, Kind: model.SourceTaskKind(spec.Kind), Status: model.SourceTaskStatus(task.Status), Error: task.Error, Scheduled: spec.ScheduleID != "",
+		ID: task.ID, Kind: model.SourceTaskKind(spec.Kind), Status: model.SourceTaskStatus(task.Status), Error: task.Error, Scheduled: spec.ScheduleID != "", Databases: itemNames(spec.Items),
 		Steps: make([]*model.SourceTaskStep, 0, len(task.Steps)), CreatedAt: timeText(task.CreatedAt), UpdatedAt: timeText(task.UpdatedAt),
 	}
 	mapped.Source, mapped.Target = specLabels(spec, held)
@@ -751,13 +767,31 @@ func uploadSourceBackupPart(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func heldID(login tasks.LoginInfo, held connectionsByLogin) string {
+	return held.forSide(jobs.SideInfo{Access: login.Access, ConnectionID: login.ConnectionID}).ID
+}
+
 func scheduleToModel(schedule *tasks.Schedule, held connectionsByLogin) *model.SourceSchedule {
 	mapped := &model.SourceSchedule{
 		ID: schedule.ID, Name: schedule.Name, Kind: model.SourceTaskKind(schedule.Spec.Kind), Databases: []string{}, KeepLast: schedule.Spec.KeepLast,
 		Unit: model.SourceScheduleUnit(schedule.Cadence.Unit), Every: schedule.Cadence.Every, Clock: schedule.Cadence.Clock, Weekday: schedule.Cadence.Weekday, Zone: schedule.Cadence.Zone,
 		Enabled: schedule.Enabled, NextRun: timeText(schedule.NextRun), LastRun: optionalTime(schedule.LastRun), LastTaskID: schedule.LastTaskID, LastError: schedule.LastError,
 	}
-	mapped.Source, mapped.Target = specLabels(&schedule.Spec, held)
+	spec := &schedule.Spec
+	mapped.Source, mapped.Target = specLabels(spec, held)
+	// Only sessions that hold every login of a schedule get to see it.
+	mapped.ConnectionID, mapped.Structure = heldID(spec.Logins[0], held), spec.Structure
+	if spec.Kind == tasks.KindSync {
+		target := heldID(spec.Logins[len(spec.Logins)-1], held)
+		mapped.TargetConnectionID = &target
+	}
+	if d := spec.Data; d != nil {
+		mapped.Data = &model.SourceScheduleData{Insert: d.Insert, Update: d.Update, Delete: d.Delete, Backup: d.Backup, Triggers: model.SourceSyncTriggerPolicy(d.Triggers)}
+	}
+	if schedule.LastStatus != "" {
+		last := model.SourceTaskStatus(schedule.LastStatus)
+		mapped.LastStatus = &last
+	}
 	for i := range schedule.Spec.Items {
 		mapped.Databases = append(mapped.Databases, schedule.Spec.Items[i].Database)
 	}

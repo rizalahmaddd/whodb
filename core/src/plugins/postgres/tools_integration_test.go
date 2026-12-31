@@ -20,6 +20,8 @@ package postgres
 
 import (
 	"bytes"
+	"context"
+	"crypto/rand"
 	"io"
 	"os"
 	"os/exec"
@@ -248,11 +250,11 @@ func TestToolsHealth(t *testing.T) {
 		t.Fatalf("unexpected tables %+v", health.Tables)
 	}
 	for _, action := range []dbtools.MaintenanceAction{dbtools.MaintainVacuum, dbtools.MaintainAnalyze, dbtools.MaintainReindex} {
-		if err := plugin.Maintain(t.Context(), side.Config, action, "public", "parent"); err != nil {
+		if _, err := plugin.Maintain(t.Context(), side.Config, action, "public", "parent"); err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
 	}
-	if err := plugin.Maintain(t.Context(), side.Config, dbtools.MaintainAnalyze, "", ""); err != nil {
+	if _, err := plugin.Maintain(t.Context(), side.Config, dbtools.MaintainAnalyze, "", ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -316,7 +318,8 @@ func TestToolsRoles(t *testing.T) {
 				t.Fatalf("a secret is shown: %s", statement.Shown)
 			}
 		}
-		return plugin.ApplyRoleChange(t.Context(), side.Config, statements)
+		_, err = plugin.ApplyRoleChange(t.Context(), side.Config, statements)
+		return err
 	}
 	if err := apply(&dbtools.RoleChange{Action: dbtools.RoleCreate, Password: password, Databases: []string{side.Database}, Access: dbtools.AccessRead}); err != nil {
 		t.Fatal(err)
@@ -447,5 +450,108 @@ func TestToolsDumpOverTLS(t *testing.T) {
 	}
 	if err := secure("other.example", string(content)); err == nil || !strings.Contains(err.Error(), "certificate") {
 		t.Fatalf("a wrong server name must be refused, got %v", err)
+	}
+}
+
+// asRole returns the configuration of a new login without any special rights.
+func asRole(t *testing.T, side *syncSide) (*engine.PluginConfig, string) {
+	t.Helper()
+	role := "plain_" + strings.ToLower(rand.Text()[:10])
+	side.exec(t, "CREATE ROLE "+role+" LOGIN CREATEROLE PASSWORD 'plain'")
+	t.Cleanup(func() {
+		_, _ = side.conn.Exec(context.Background(), "DROP OWNED BY "+role+"; DROP ROLE "+role)
+	})
+	login := *side.Config.Credentials
+	login.Username, login.Password = role, "plain"
+	config := *side.Config
+	config.Credentials = &login
+	return &config, role
+}
+
+func TestToolsMaintenanceReportsSkippedTables(t *testing.T) {
+	plugin := postgresIntegrationPlugin(t)
+	side := newSyncSide(t, "source")
+	side.exec(t, "CREATE TABLE theirs (id int)")
+	config, role := asRole(t, side)
+	notes, err := plugin.Maintain(t.Context(), config, dbtools.MaintainVacuum, "public", "theirs")
+	if err != nil || len(notes) == 0 || !strings.Contains(notes[0], "theirs") {
+		t.Fatalf("a skipped table must be reported: %v %v", err, notes)
+	}
+	side.exec(t, "DROP TABLE theirs; ALTER DATABASE "+side.Database+" OWNER TO "+role)
+	if notes, err := plugin.Maintain(t.Context(), config, dbtools.MaintainVacuum, "", ""); err != nil || len(notes) != 0 {
+		t.Fatalf("shared catalogs concern nobody: %v %v", err, notes)
+	}
+	side.exec(t, "ALTER DATABASE "+side.Database+` OWNER TO "user"`)
+	if notes, err := plugin.Maintain(t.Context(), side.Config, dbtools.MaintainReindex, "pg_catalog", "pg_class"); err == nil {
+		t.Fatalf("system tables cannot be rebuilt concurrently: %v", notes)
+	}
+}
+
+func TestToolsRolesReportMissingGrants(t *testing.T) {
+	plugin := postgresIntegrationPlugin(t)
+	side := newSyncSide(t, "source")
+	config, role := asRole(t, side)
+	side.exec(t, "CREATE TABLE theirs (id int); GRANT SELECT ON theirs TO "+role)
+	reader := role + "_reader"
+	t.Cleanup(func() {
+		_, _ = side.conn.Exec(context.Background(), "DROP OWNED BY "+reader+"; DROP ROLE "+reader)
+	})
+	change := &dbtools.RoleChange{Action: dbtools.RoleCreate, Role: reader, Password: "x", Databases: []string{side.Database}, Access: dbtools.AccessRead}
+	statements, err := plugin.PlanRoleChange(t.Context(), config, change)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warnings, err := plugin.ApplyRoleChange(t.Context(), config, statements)
+	if err != nil || !strings.Contains(strings.Join(warnings, " "), "theirs") {
+		t.Fatalf("a grant without effect must be reported: %v %v", err, warnings)
+	}
+	if strings.Contains(strings.Join(warnings, " "), "for column") {
+		t.Fatalf("a table must be reported once, not per column: %v", warnings)
+	}
+}
+
+func TestToolsHealthFixesCanRun(t *testing.T) {
+	plugin := postgresIntegrationPlugin(t)
+	side := newSyncSide(t, "source")
+	side.exec(t, `CREATE TABLE parent (id int PRIMARY KEY);
+		CREATE TABLE child (id int, parent_id int REFERENCES parent) PARTITION BY RANGE (id);
+		CREATE TABLE child_1 PARTITION OF child FOR VALUES FROM (0) TO (100000);
+		INSERT INTO child SELECT i, NULL FROM generate_series(1, 5000) i;
+		CREATE INDEX left_ccnew ON child_1 (id); CREATE INDEX broken ON child_1 (parent_id, id);
+		UPDATE pg_index SET indisvalid = false WHERE indexrelid IN ('left_ccnew'::regclass, 'broken'::regclass); ANALYZE`)
+	health, err := plugin.Health(t.Context(), side.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(health.ForeignKeys) != 1 || health.ForeignKeys[0].Table != "child_1" {
+		t.Fatalf("unexpected foreign keys %+v", health.ForeignKeys)
+	}
+	fixes := map[string]string{}
+	for _, index := range health.Indexes {
+		fixes[index.Name] = index.Fix
+	}
+	if !strings.HasPrefix(fixes["left_ccnew"], "DROP INDEX") || !strings.HasPrefix(fixes["broken"], "REINDEX") {
+		t.Fatalf("unexpected fixes %v", fixes)
+	}
+	script := health.ForeignKeys[0].Fix + fixes["left_ccnew"] + fixes["broken"]
+	if _, err := plugin.RunScript(t.Context(), side.Config, script, dbtools.ScriptSeparate); err != nil {
+		t.Fatalf("%s: %v", script, err)
+	}
+}
+
+func TestToolsSearchPartsOfNumbersAndDates(t *testing.T) {
+	plugin := postgresIntegrationPlugin(t)
+	side := newSyncSide(t, "source")
+	side.exec(t, `CREATE TABLE bill (t text, number bigint, due date, ratio float8, ref uuid);
+		INSERT INTO bill VALUES ('x', 9081234, '2026-12-31', 0.25, 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11')`)
+	for _, test := range []struct {
+		term  string
+		exact bool
+		want  string
+	}{{"8123", false, "number"}, {"2026-12", false, "due"}, {"2026-12-31", true, "due"}, {"0.25", true, "ratio"}, {"9c0b-4ef8", false, "ref"}, {"x", true, "t"}} {
+		search, err := plugin.SearchValues(t.Context(), side.Config, test.term, test.exact)
+		if err != nil || len(search.Skipped) > 0 || len(search.Matches) != 1 || search.Matches[0].Column != test.want || !strings.Contains(search.Matches[0].Rows[0], `"number":9081234`) {
+			t.Errorf("%s: %v %+v", test.term, err, search)
+		}
 	}
 }

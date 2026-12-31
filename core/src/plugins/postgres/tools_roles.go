@@ -43,7 +43,7 @@ func (p *PostgresPlugin) Roles(ctx context.Context, config *engine.PluginConfig)
 	err := p.readCatalog(ctx, config, func(tx pgx.Tx) error {
 		return collect(ctx, tx, `
 			SELECT r.rolname, r.rolcanlogin, r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolreplication, r.rolconnlimit, CASE WHEN isfinite(r.rolvaliduntil) THEN r.rolvaliduntil END,
-				COALESCE((SELECT array_agg(g.rolname::text ORDER BY g.rolname) FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid WHERE m.member = r.oid), '{}'),
+				COALESCE((SELECT array_agg(DISTINCT g.rolname::text) FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid WHERE m.member = r.oid), '{}'),
 				COALESCE((SELECT array_agg(d.datname::text ORDER BY d.datname) FROM pg_database d WHERE d.datdba = r.oid AND NOT d.datistemplate), '{}'), r.rolname = current_user
 			FROM pg_roles r WHERE r.rolname !~ '^pg_' ORDER BY r.rolcanlogin DESC, r.rolname`, func(r *dbtools.Role) {
 			roles = append(roles, *r)
@@ -230,7 +230,8 @@ func (p *PostgresPlugin) planDrop(ctx context.Context, config *engine.PluginConf
 }
 
 // ApplyRoleChange runs consecutive statements of one database in a transaction.
-func (p *PostgresPlugin) ApplyRoleChange(ctx context.Context, config *engine.PluginConfig, statements []dbtools.RoleStatement) error {
+func (p *PostgresPlugin) ApplyRoleChange(ctx context.Context, config *engine.PluginConfig, statements []dbtools.RoleStatement) ([]string, error) {
+	warnings := []string{}
 	for start := 0; start < len(statements); {
 		database := statements[start].Database
 		end := start
@@ -241,7 +242,7 @@ func (p *PostgresPlugin) ApplyRoleChange(ctx context.Context, config *engine.Plu
 		if database != "" {
 			target = config.ForDatabase(database)
 		}
-		err := p.withTools(ctx, target, toolTimeout, func(conn *pgx.Conn) error {
+		found, err := p.withWarnings(ctx, target, toolTimeout, func(conn *pgx.Conn) error {
 			return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 				for _, statement := range statements[start:end] {
 					if _, err := tx.Exec(ctx, statement.SQL); err != nil {
@@ -258,9 +259,12 @@ func (p *PostgresPlugin) ApplyRoleChange(ctx context.Context, config *engine.Plu
 			if start > 0 {
 				err = fmt.Errorf("%w (the earlier statements were applied)", err)
 			}
-			return err
+			return warnings, err
+		}
+		for _, warning := range found {
+			warnings = append(warnings, database+": "+warning)
 		}
 		start = end
 	}
-	return nil
+	return warnings, nil
 }

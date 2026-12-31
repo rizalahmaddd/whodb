@@ -25,6 +25,7 @@ import (
 	"hash"
 	"io"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -330,7 +331,22 @@ type Plan struct {
 	// Mentioned lists objects missing from the target whose names appear in a
 	// planned function body, which the database does not track as a dependency.
 	Mentioned []string `json:"mentioned"`
-	Hash      string   `json:"hash"`
+	// Skipped lists the chosen items the plan leaves out.
+	Skipped []SkippedItem `json:"skipped"`
+	Hash    string        `json:"hash"`
+}
+
+// SkippedItem is a chosen difference that cannot be synced. Cause is the object
+// that has to be synced by hand first, which may be the item itself.
+type SkippedItem struct {
+	ID     string `json:"id"`
+	Cause  string `json:"cause"`
+	Reason string `json:"reason"`
+}
+
+// SkipsTable reports whether the table with this ID was left out.
+func (p *Plan) SkipsTable(id string) bool {
+	return slices.ContainsFunc(p.Skipped, func(item SkippedItem) bool { return item.ID == "table:"+id })
 }
 
 // Seal sets the hash that ties the plan to the two structures it was made from.

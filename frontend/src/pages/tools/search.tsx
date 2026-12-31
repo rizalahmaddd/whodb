@@ -79,8 +79,8 @@ export const SearchPage: FC = () => {
             {result && (result.Matches.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="search-none">{t('searchNone')}</p> : (
                 <PlainTable testId="search-names" headings={[{ key: 'database', label: t('database') }, { key: 'kind', label: t('kindLabel') }, { key: 'name', label: t('name') }, { key: 'type', label: t('type') }]}>
                     {result.Matches.map(match => (
-                        <tr key={`${match.Database}.${match.Kind}.${match.Schema}.${match.Table}.${match.Name}`} className={ph.mask}>
-                            <td>{match.Database}</td><td>{match.Kind}</td><td className="break-all">{[match.Schema, match.Table, match.Name].filter(Boolean).join('.')}</td><td>{match.Type}</td>
+                        <tr key={`${match.Database}.${match.Kind}.${match.Schema}.${match.Table}.${match.Name}.${match.Type}`} className={ph.mask}>
+                            <td>{match.Database}</td><td>{t(`nameKind.${match.Kind}`)}</td><td className="break-all">{[match.Schema, match.Table, match.Name].filter(Boolean).join('.')}</td><td>{match.Type}</td>
                         </tr>
                     ))}
                 </PlainTable>

@@ -21,11 +21,14 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/clidey/whodb/core/src/dbtools"
 	"github.com/clidey/whodb/core/src/engine"
@@ -37,15 +40,48 @@ const (
 	toolTimeout    = time.Minute
 	maxHealthRows  = 200
 	maxSessionRows = 500
+
+	maxToolWarnings = 50
 )
+
+// noise matches warnings about the catalogs all databases share, which only a
+// superuser may maintain, and those that repeat one about a table per column.
+var noise = regexp.MustCompile(`"pg_[^"]*"|for column "`)
+
+// withWarnings is withTools for statements that skip what they may not touch and
+// only warn about it.
+func (p *PostgresPlugin) withWarnings(ctx context.Context, config *engine.PluginConfig, timeout time.Duration, fn func(conn *pgx.Conn) error) ([]string, error) {
+	warnings, more := []string{}, false
+	conn, err := p.toolConn(ctx, config, timeout, func(notice *pgconn.Notice) {
+		switch {
+		case notice.SeverityUnlocalized != "WARNING" || noise.MatchString(notice.Message) || slices.Contains(warnings, notice.Message):
+		case len(warnings) == maxToolWarnings:
+			more = true
+		default:
+			warnings = append(warnings, notice.Message)
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	defer closeSyncConn(conn)
+	err = fn(conn)
+	if more {
+		warnings = append(warnings, "…")
+	}
+	return warnings, err
+}
+
+var leftoverIndex = regexp.MustCompile(`_cc(new|old)\d*$`)
 
 // toolConn opens a connection for one tool call. A timeout of zero lets
 // statements run until the context ends.
-func (p *PostgresPlugin) toolConn(ctx context.Context, config *engine.PluginConfig, timeout time.Duration) (*pgx.Conn, error) {
+func (p *PostgresPlugin) toolConn(ctx context.Context, config *engine.PluginConfig, timeout time.Duration, onNotice func(*pgconn.Notice)) (*pgx.Conn, error) {
 	connConfig, _, err := p.connectionConfig(config)
 	if err != nil {
 		return nil, err
 	}
+	connConfig.OnNotice = func(_ *pgconn.PgConn, notice *pgconn.Notice) { onNotice(notice) }
 	conn, err := pgx.ConnectConfig(ctx, connConfig)
 	if err != nil {
 		return nil, err
@@ -62,7 +98,7 @@ func (p *PostgresPlugin) toolConn(ctx context.Context, config *engine.PluginConf
 
 // withTools runs fn on a connection of its own.
 func (p *PostgresPlugin) withTools(ctx context.Context, config *engine.PluginConfig, timeout time.Duration, fn func(conn *pgx.Conn) error) error {
-	conn, err := p.toolConn(ctx, config, timeout)
+	conn, err := p.toolConn(ctx, config, timeout, func(*pgconn.Notice) {})
 	if err != nil {
 		return err
 	}
@@ -240,7 +276,8 @@ func (p *PostgresPlugin) Health(ctx context.Context, config *engine.PluginConfig
 			SELECT nspname, tablename, relname, bytes, code, COALESCE(twin, ''), pg_get_indexdef(indexrelid), '' FROM found ORDER BY code, bytes DESC`+limit, func(i *dbtools.IndexIssue) {
 			name := quoteName(i.Schema, i.Name)
 			i.Fix = "DROP INDEX CONCURRENTLY " + name + ";"
-			if i.Code == "invalid" {
+			// REINDEX CONCURRENTLY leaves these when it fails; the original still works.
+			if i.Code == "invalid" && !leftoverIndex.MatchString(i.Name) {
 				i.Fix = "REINDEX INDEX CONCURRENTLY " + name + ";"
 			}
 			health.Indexes = append(health.Indexes, *i)
@@ -248,10 +285,12 @@ func (p *PostgresPlugin) Health(ctx context.Context, config *engine.PluginConfig
 		if err != nil {
 			return err
 		}
+		// Partitions are listed instead of their parent, where an index cannot be
+		// built concurrently.
 		err = collect(ctx, tx, `
 			SELECT n.nspname, c.relname, k.conname, (SELECT array_agg(a.attname::text ORDER BY u.ord) FROM unnest(k.conkey) WITH ORDINALITY u(attnum, ord) JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = u.attnum), ''
 			FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-			WHERE k.contype = 'f' AND c.reltuples >= 1000 AND `+userSchemas+` AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisvalid AND i.indpred IS NULL
+			WHERE k.contype = 'f' AND c.relkind = 'r' AND c.reltuples >= 1000 AND `+userSchemas+` AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisvalid AND i.indpred IS NULL
 				AND (i.indkey::int2[])[0:cardinality(k.conkey) - 1] @> k.conkey)
 			ORDER BY c.reltuples DESC`+limit, func(f *dbtools.ForeignKeyIssue) {
 			f.Fix = "CREATE INDEX CONCURRENTLY ON " + quoteName(f.Schema, f.Table) + " (" + columnList(f.Columns, "") + ");"
@@ -277,7 +316,7 @@ func (p *PostgresPlugin) Health(ctx context.Context, config *engine.PluginConfig
 }
 
 // Maintain runs upkeep on one table, or on the whole database without one.
-func (p *PostgresPlugin) Maintain(ctx context.Context, config *engine.PluginConfig, action dbtools.MaintenanceAction, schema, table string) error {
+func (p *PostgresPlugin) Maintain(ctx context.Context, config *engine.PluginConfig, action dbtools.MaintenanceAction, schema, table string) ([]string, error) {
 	statement := ""
 	switch action {
 	case dbtools.MaintainVacuum:
@@ -286,16 +325,23 @@ func (p *PostgresPlugin) Maintain(ctx context.Context, config *engine.PluginConf
 		statement = "ANALYZE"
 	case dbtools.MaintainReindex:
 		if table == "" {
-			return errors.New("choose a table to rebuild its indexes")
+			return nil, errors.New("choose a table to rebuild its indexes")
 		}
 		statement = "REINDEX TABLE CONCURRENTLY"
 	default:
-		return fmt.Errorf("unknown maintenance action %q", action)
+		return nil, fmt.Errorf("unknown maintenance action %q", action)
 	}
 	if table != "" {
 		statement += " " + quoteName(schema, table)
 	}
-	return p.withTools(ctx, config, 0, func(conn *pgx.Conn) error {
+	return p.withWarnings(ctx, config, 0, func(conn *pgx.Conn) error {
+		if action == dbtools.MaintainReindex {
+			// Waiting for older transactions blocks nobody, but giving up on it
+			// leaves a broken index behind.
+			if _, err := conn.Exec(ctx, "SET lock_timeout = 0"); err != nil {
+				return err
+			}
+		}
 		_, err := conn.Exec(ctx, statement)
 		return err
 	})

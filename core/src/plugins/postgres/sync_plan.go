@@ -46,16 +46,23 @@ type structurePlanner struct {
 	changes        map[string]dbsync.Difference
 	selected       map[string]bool
 	added          []string
+	// attempt holds what the item being chosen has selected so far.
+	attempt []string
+	failed  map[string]*manualCause
+	skipped []dbsync.SkippedItem
 	// recreate holds target objects dropped only because something under them changes.
 	recreate   map[string]bool
 	dependents map[string][]string
 }
 
+// manualCause is an object that has to be synced by hand, and why.
+type manualCause struct{ id, reason string }
+
 // PlanStructure turns the selected differences into ordered statements.
 func (p *PostgresPlugin) PlanStructure(source, target *dbsync.Structure, items []string) (*dbsync.Plan, error) {
 	planner := &structurePlanner{
 		source: source, target: target, changes: map[string]dbsync.Difference{},
-		selected: map[string]bool{}, recreate: map[string]bool{}, dependents: map[string][]string{},
+		selected: map[string]bool{}, failed: map[string]*manualCause{}, recreate: map[string]bool{}, dependents: map[string][]string{},
 	}
 	differences := dbsync.Diff(source, target)
 	for i := range differences {
@@ -67,7 +74,7 @@ func (p *PostgresPlugin) PlanStructure(source, target *dbsync.Structure, items [
 		}
 	}
 	for _, id := range items {
-		if err := planner.selectItem(id, true); err != nil {
+		if err := planner.choose(id); err != nil {
 			return nil, err
 		}
 	}
@@ -75,7 +82,7 @@ func (p *PostgresPlugin) PlanStructure(source, target *dbsync.Structure, items [
 		return nil, err
 	}
 
-	plan := &dbsync.Plan{Statements: planner.enumAdditions(), Added: slices.DeleteFunc(planner.added, func(id string) bool { return slices.Contains(items, id) })}
+	plan := &dbsync.Plan{Statements: planner.enumAdditions(), Skipped: planner.skipped, Added: slices.DeleteFunc(planner.added, func(id string) bool { return slices.Contains(items, id) })}
 	plan.Statements = append(plan.Statements, planner.drops()...)
 	plan.Statements = append(plan.Statements, planner.creations()...)
 	plan.Mentioned = planner.mentioned()
@@ -97,7 +104,7 @@ func (s *structurePlanner) mentioned() []string {
 	found := []string{}
 	for _, id := range s.source.Order {
 		object := s.source.Objects[id]
-		if s.target.Objects[id] != nil || s.selected[id] || object.Table != "" {
+		if s.target.Objects[id] != nil || s.selected[id] || s.failed[id] != nil || object.Table != "" {
 			continue
 		}
 		switch object.Kind {
@@ -111,36 +118,80 @@ func (s *structurePlanner) mentioned() []string {
 	return found
 }
 
-func (s *structurePlanner) selectItem(id string, requested bool) error {
+// choose selects an item with everything it needs, or nothing at all when some
+// of that has to be synced by hand.
+func (s *structurePlanner) choose(id string) error {
+	if _, ok := s.changes[id]; !ok {
+		return fmt.Errorf("%s no longer differs, compare again", id)
+	}
+	s.attempt = nil
+	cause := s.selectItem(id)
+	if cause == nil {
+		for _, chosen := range s.attempt {
+			if chosen != id {
+				s.added = append(s.added, chosen)
+			}
+		}
+		return nil
+	}
+	for _, undone := range s.attempt {
+		delete(s.selected, undone)
+	}
+	s.skipped = append(s.skipped, dbsync.SkippedItem{ID: id, Cause: cause.id, Reason: cause.reason})
+	return nil
+}
+
+// manualReason returns why a difference cannot be synced, or "" when it can.
+func (s *structurePlanner) manualReason(change *dbsync.Difference) string {
+	if change.Manual != "" || change.Change != dbsync.ChangeAlter {
+		return change.Manual
+	}
+	source, target := s.source.Objects[change.ID], s.target.Objects[change.ID]
+	switch change.Kind {
+	case kindType:
+		if _, ok := enumAdditions(source, target); !ok {
+			return "typeChange"
+		}
+	case kindTable:
+		return "tableOptions"
+	case kindColumn:
+		if source.Detail.(columnDetail).generated != target.Detail.(columnDetail).generated {
+			return "generatedColumn"
+		}
+	}
+	return ""
+}
+
+// selectItem returns what keeps the item from being synced, or nil.
+func (s *structurePlanner) selectItem(id string) *manualCause {
 	if s.selected[id] {
 		return nil
 	}
-	change, ok := s.changes[id]
-	if !ok {
-		return fmt.Errorf("%s no longer differs, compare again", id)
+	if cause := s.failed[id]; cause != nil {
+		return cause
 	}
-	if change.Manual != "" {
-		return fmt.Errorf("%s has to be synced by hand (%s)", id, change.Manual)
-	}
-	if change.Kind == kindType && change.Change == dbsync.ChangeAlter {
-		if _, ok := enumAdditions(s.source.Objects[id], s.target.Objects[id]); !ok {
-			return fmt.Errorf("%s changed in a way that has to be synced by hand", id)
-		}
-	}
-	if change.Kind == kindTable && change.Change == dbsync.ChangeAlter {
-		return fmt.Errorf("%s has different storage or row security options, which have to be synced by hand", id)
-	}
-	if change.Kind == kindColumn && change.Change == dbsync.ChangeAlter &&
-		s.source.Objects[id].Detail.(columnDetail).generated != s.target.Objects[id].Detail.(columnDetail).generated {
-		return fmt.Errorf("%s switches between a generated and a plain column, which has to be synced by hand", id)
+	change := s.changes[id]
+	if reason := s.manualReason(&change); reason != "" {
+		s.failed[id] = &manualCause{id: id, reason: reason}
+		return s.failed[id]
 	}
 	s.selected[id] = true
-	if !requested {
-		s.added = append(s.added, id)
-	}
+	s.attempt = append(s.attempt, id)
 	if change.Change == dbsync.ChangeDrop {
 		return nil
 	}
+	for _, needed := range s.missingFor(id) {
+		if cause := s.selectItem(needed); cause != nil {
+			s.failed[id] = cause
+			return cause
+		}
+	}
+	return nil
+}
+
+// missingFor lists what has to be created together with an item.
+func (s *structurePlanner) missingFor(id string) []string {
+	missing := []string{}
 	for _, dependency := range s.sourceDependencies(id) {
 		if s.target.Objects[dependency] != nil {
 			continue
@@ -148,21 +199,18 @@ func (s *structurePlanner) selectItem(id string, requested bool) error {
 		if object := s.source.Objects[dependency]; object.Kind == kindColumn && s.target.Objects[object.Table] == nil {
 			dependency = object.Table
 		}
-		if dependency == id {
-			continue
-		}
-		if err := s.selectItem(dependency, false); err != nil {
-			return err
+		if dependency != id {
+			missing = append(missing, dependency)
 		}
 	}
-	if change.Kind == kindTable {
+	if s.changes[id].Kind == kindTable {
 		for _, child := range s.children(s.source, id) {
 			if child.Kind == kindConstraint && strings.HasPrefix(child.Definition, "PRIMARY KEY") {
-				return s.selectItem(child.ID, false)
+				missing = append(missing, child.ID)
 			}
 		}
 	}
-	return nil
+	return missing
 }
 
 func (s *structurePlanner) children(structure *dbsync.Structure, parent string) []*dbsync.Object {
@@ -364,7 +412,7 @@ func dropStatement(object *dbsync.Object) string {
 		return "DROP MATERIALIZED VIEW " + name
 	case kindFunction:
 		detail := object.Detail.(*relationDetail)
-		return "DROP " + routineKeyword(detail) + " " + detail.shape[1]
+		return "DROP " + detail.routine + " " + detail.shape[1]
 	case kindTrigger:
 		return "DROP TRIGGER " + quoteName("", object.Name) + " ON " + table
 	case kindConstraint:
@@ -593,8 +641,15 @@ func (s *structurePlanner) createStatements(object *dbsync.Object, replaced bool
 		statements = append(statements, statement)
 	case kindFunction:
 		detail := object.Detail.(*relationDetail)
-		keyword = routineKeyword(detail) + " " + detail.shape[1]
-		statements = append(statements, object.Definition)
+		keyword = detail.routine + " " + detail.shape[1]
+		statement := object.Definition
+		if detail.routine == routineAggregate {
+			statement = "CREATE " + statement
+			if s.target.Objects[object.ID] != nil && !replaced {
+				statement = strings.Replace(statement, "CREATE ", "CREATE OR REPLACE ", 1)
+			}
+		}
+		statements = append(statements, statement)
 	}
 	existing := s.target.Objects[object.ID]
 	if !replaced || existing == nil {

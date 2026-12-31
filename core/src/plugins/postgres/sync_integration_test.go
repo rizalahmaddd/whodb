@@ -22,6 +22,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -377,6 +378,69 @@ func TestSyncStructureGuards(t *testing.T) {
 	}
 	if job := waitForJob(t, manager, same.ID); job.Error != jobs.ErrSameDatabase.Error() {
 		t.Errorf("syncing a database with itself must fail, got %q", job.Error)
+	}
+}
+
+func TestSyncStructureAggregates(t *testing.T) {
+	source, target, manager := newSyncPair(t)
+	source.exec(t, `CREATE SCHEMA hr;
+		CREATE FUNCTION hr.add(a bigint, b integer) RETURNS bigint LANGUAGE sql IMMUTABLE AS $$ SELECT COALESCE(a, 0) + COALESCE(b, 0) $$;
+		CREATE FUNCTION hr.take(a bigint, b integer) RETURNS bigint LANGUAGE sql IMMUTABLE AS $$ SELECT a - COALESCE(b, 0) $$;
+		CREATE AGGREGATE hr.total(integer) (SFUNC = hr.add, STYPE = bigint, INITCOND = '0', COMBINEFUNC = int8pl, PARALLEL = SAFE,
+			MSFUNC = hr.add, MINVFUNC = hr.take, MSTYPE = bigint, MINITCOND = '0');
+		CREATE AGGREGATE hr.rows_seen(*) (SFUNC = int8inc, STYPE = bigint, INITCOND = '0');
+		CREATE AGGREGATE hr.largest(integer) (SFUNC = int4larger, STYPE = integer, SORTOP = >);
+		CREATE AGGREGATE hr.pick(float8 ORDER BY anyelement) (SFUNC = ordered_set_transition, STYPE = internal, FINALFUNC = percentile_disc_final, FINALFUNC_EXTRA);
+		CREATE AGGREGATE hr.place(VARIADIC "any" ORDER BY VARIADIC "any") (SFUNC = ordered_set_transition_multi, STYPE = internal, FINALFUNC = rank_final, FINALFUNC_EXTRA, HYPOTHETICAL);
+		CREATE TABLE pay (amount integer);
+		CREATE VIEW pay_total AS SELECT hr.total(amount) AS total, hr.rows_seen(*) AS seen FROM pay`)
+	syncStructure(t, manager, source, target, nil)
+	assertSameSchema(t, source, target)
+
+	target.exec(t, `REVOKE ALL ON FUNCTION hr.pick(float8, anyelement) FROM PUBLIC; COMMENT ON AGGREGATE hr.pick(float8 ORDER BY anyelement) IS 'kept'`)
+	source.exec(t, `CREATE OR REPLACE AGGREGATE hr.total(integer) (SFUNC = hr.add, STYPE = bigint, INITCOND = '5');
+		DROP AGGREGATE hr.pick(float8 ORDER BY anyelement);
+		CREATE AGGREGATE hr.pick(share float8 ORDER BY value anyelement) (SFUNC = ordered_set_transition, STYPE = internal, FINALFUNC = percentile_disc_final, FINALFUNC_EXTRA)`)
+	syncStructure(t, manager, source, target, nil)
+	assertSameSchema(t, source, target)
+	if got := target.text(t, `SELECT obj_description(oid, 'pg_proc') || has_function_privilege('pg_monitor', oid, 'EXECUTE') FROM pg_proc WHERE proname = 'pick'`); got != "keptfalse" {
+		t.Errorf("the grants or comment of a replaced aggregate were lost: %s", got)
+	}
+
+	source.exec(t, `DROP VIEW pay_total; DROP AGGREGATE hr.total(integer); DROP AGGREGATE hr.rows_seen(*); DROP AGGREGATE hr.pick(float8 ORDER BY anyelement)`)
+	syncStructure(t, manager, source, target, nil)
+	assertSameSchema(t, source, target)
+}
+
+func TestSyncStructureSkipsWhatNeedsManualWork(t *testing.T) {
+	source, target, manager := newSyncPair(t)
+	source.exec(t, `CREATE TYPE span AS RANGE (subtype = integer);
+		CREATE TYPE size AS ENUM ('s', 'm');
+		CREATE TABLE booking (id integer PRIMARY KEY, during span);
+		CREATE INDEX booking_during ON booking (during);
+		CREATE VIEW bookings AS SELECT id FROM booking;
+		CREATE TABLE tuned (id integer) WITH (fillfactor = 70);
+		CREATE TABLE plain (id integer PRIMARY KEY);
+		CREATE VIEW plains AS SELECT id FROM plain`)
+	target.exec(t, `CREATE TYPE size AS ENUM ('m', 'l'); CREATE TABLE tuned (id integer)`)
+	plan := syncStructure(t, manager, source, target, nil)
+	reasons := map[string]string{}
+	for _, item := range plan.Skipped {
+		reasons[item.ID] = item.Cause + " " + item.Reason
+	}
+	span := "type:public.span rangeType"
+	want := map[string]string{
+		"table:public.booking": span, "view:public.bookings": span, "index:public.booking:booking_during": span, "constraint:public.booking:booking_pkey": span,
+		"type:public.size": "type:public.size typeChange", "table:public.tuned": "table:public.tuned tableOptions",
+	}
+	if !maps.Equal(reasons, want) {
+		t.Errorf("unexpected skipped items: %v", reasons)
+	}
+	if len(plan.Added) != 0 || !plan.SkipsTable("public.booking") || plan.SkipsTable("public.plain") {
+		t.Errorf("unexpected plan: %+v", plan)
+	}
+	if got := target.text(t, `SELECT (to_regclass('plains') IS NOT NULL)::text || (to_regclass('booking') IS NULL)`); got != "truetrue" {
+		t.Errorf("the other objects must still be created: %s", got)
 	}
 }
 

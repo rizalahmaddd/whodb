@@ -109,6 +109,9 @@ test.describe('Server tools', () => {
         const before = await uploads.count();
         await id(page, 'backup-file').setInputFiles({ name: 'mine.dump', mimeType: 'application/octet-stream', buffer: file });
         await expect(uploads).toHaveCount(before + 1);
+        await id(page, 'backup-search').fill('MINE');
+        await expect(page.locator(`[data-testid="backup"][data-database="${SHOP}"]`)).toHaveCount(0);
+        await expect(id(page, 'backup-total')).toContainText(`${before + 1} backup`);
         await uploads.first().locator('[data-testid="backup-restore"]').click();
         await id(page, 'restore-name').fill(`${PREFIX}restored`);
         await id(page, 'restore-run').click();
@@ -250,6 +253,9 @@ test.describe('Server tools', () => {
         await id(page, 'health-vacuum-all').click();
         await finished(page);
         await id(page, 'task-back').click();
+        await id(page, 'health-reindex').first().click();
+        await finished(page);
+        await id(page, 'task-back').click();
         await page.getByRole('tab', { name: 'Foreign keys without index (1)' }).click();
         await id(page, 'health-open-fix').click();
         await expect(id(page, 'script-sql')).toHaveValue(/CREATE INDEX CONCURRENTLY/);
@@ -303,6 +309,29 @@ test.describe('Server tools', () => {
         await schedule.locator('[data-testid="schedule-run"]').click();
         await finished(page);
         await id(page, 'task-back').click();
+        await expect(id(page, 'tool-recent-databases').first()).toHaveText(SHOP);
+        await expect(schedule.locator('[data-testid="task-status"]')).toHaveCount(0);
+
+        await schedule.locator('[data-testid="schedule-enabled"]').click();
+        await expect(schedule.locator('[data-testid="schedule-enabled"]')).not.toBeChecked();
+        await schedule.locator('[data-testid="schedule-edit"]').click();
+        await expect(id(page, 'schedule-name')).toHaveValue(name);
+        await expect(id(page, 'schedule-keep')).toHaveValue('7');
+        await expect(page.getByRole('dialog').locator(`[data-database="${SHOP}"]`).getByRole('checkbox')).toBeChecked();
+        await id(page, 'schedule-clock').fill('04:45');
+        await id(page, 'schedule-save').click();
+        await expect(schedule).toContainText('Every day at 04:45');
+        await expect(schedule.locator('[data-testid="schedule-enabled"]')).not.toBeChecked();
+        await schedule.locator('[data-testid="schedule-enabled"]').click();
+
+        await runSql(page, database, dropAll([SHOP]));
+        await open(page, '/tools/schedules');
+        await schedule.locator('[data-testid="schedule-run"]').click();
+        await finished(page, 'FAILED');
+        await id(page, 'task-back').click();
+        await expect(schedule.locator('[data-testid="task-status"]')).toHaveAttribute('data-status', 'FAILED');
+        await runSql(page, database, `CREATE DATABASE ${SHOP}`);
+        await runSql(page, SHOP, shop);
 
         await profileButton(page).click();
         await id(page, 'toggle-read-only').click();

@@ -19,6 +19,8 @@ package tasks
 import (
 	"testing"
 	"time"
+
+	"github.com/clidey/whodb/core/src/dbtools"
 )
 
 func TestCadenceNext(t *testing.T) {
@@ -49,4 +51,37 @@ func TestCadenceNext(t *testing.T) {
 			t.Errorf("%s: got %s, %v, want %s", name, next.UTC().Format(time.RFC3339), err, test.want)
 		}
 	}
+}
+
+func TestCadenceDoesNotDrift(t *testing.T) {
+	planned := time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
+	hourly := Cadence{Unit: UnitHours, Every: 6}
+	for now, want := range map[time.Duration]time.Duration{14 * time.Second: 6 * time.Hour, 6 * time.Hour: 12 * time.Hour, 20 * time.Hour: 24 * time.Hour} {
+		if next, err := hourly.following(planned, planned.Add(now)); err != nil || !next.Equal(planned.Add(want)) {
+			t.Errorf("%s late: got %s, %v", now, next, err)
+		}
+	}
+}
+
+func TestStoreOpensAfterKeyChange(t *testing.T) {
+	const first, second = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+	directory := t.TempDir()
+	s, err := openStore(directory, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"a", "b"} {
+		spec := &Spec{Kind: KindScript, Mode: dbtools.ScriptDryRun, Logins: []LoginInfo{{Access: "x"}}, Items: []Item{{Database: "d"}}}
+		if err := s.createTask(id, spec); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.finishTask(id, StatusRunning, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.close()
+	if s, err = openStore(directory, second); err != nil {
+		t.Fatalf("tasks of an old key keep the tools from starting: %v", err)
+	}
+	s.close()
 }

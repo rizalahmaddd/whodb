@@ -19,7 +19,7 @@ import { Alert, AlertDescription, Badge, Button, Dialog, DialogContent, DialogDe
 import type { SourceSyncPlanQuery, SourceSyncRequestInput } from '@graphql';
 import { StartSourceSyncDocument } from '@graphql';
 import type { FC } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
 import type { SyncSides } from './sync-api';
 import { downloadText, errorMessage } from './sync-api';
@@ -51,6 +51,16 @@ export const PlanDialog: FC<PlanDialogProps> = ({ plan, sides, targetLocked, req
     const copiesData = Boolean(request?.Tables);
     const confirmed = destructive === 0 || confirmation === sides.to.Database;
 
+    const skipped = useMemo(() => {
+        const causes = new Map<string, { reason: string; items: string[] }>();
+        for (const item of plan.Skipped) {
+            const cause = causes.get(item.Cause) ?? { reason: item.Reason, items: [] };
+            if (item.Id !== item.Cause) cause.items.push(item.Id);
+            causes.set(item.Cause, cause);
+        }
+        return [...causes];
+    }, [plan.Skipped]);
+
     const run = async () => {
         setError('');
         try {
@@ -71,6 +81,22 @@ export const PlanDialog: FC<PlanDialogProps> = ({ plan, sides, targetLocked, req
                     </DialogDescription>
                 </DialogHeader>
                 <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+                    {skipped.length > 0 && (
+                        <Alert variant="warning" data-testid="sync-plan-skipped">
+                            <AlertDescription>
+                                <p>{t('planSkipped', { count: plan.Skipped.length })}</p>
+                                <ul className="mt-2 flex max-h-60 flex-col gap-2 overflow-y-auto">
+                                    {skipped.map(([cause, { reason, items }]) => (
+                                        <li key={cause}>
+                                            <p className="break-all font-medium">{cause}</p>
+                                            <p>{t(`manual.${reason}`)}</p>
+                                            {items.length > 0 && <p className="break-all">{t('planSkippedNeededBy', { items: items.join(', ') })}</p>}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     {plan.Added.length > 0 && (
                         <Alert variant="info"><AlertDescription>{t('planAdded', { items: plan.Added.join(', ') })}</AlertDescription></Alert>
                     )}

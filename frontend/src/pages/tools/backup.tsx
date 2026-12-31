@@ -103,7 +103,10 @@ const StoredBackups: FC<{ connectionId: string }> = ({ connectionId }) => {
     const [progress, setProgress] = useState<number>();
     const input = useRef<HTMLInputElement>(null);
     const uploading = useRef<AbortController>(null);
-    const backups = data?.SourceBackups ?? [];
+    const [search, setSearch] = useState('');
+    const all = data?.SourceBackups ?? [];
+    const text = search.trim().toLowerCase();
+    const backups = all.filter(backup => [backup.Database, backup.Label].some(value => value.toLowerCase().includes(text)));
 
     const upload = async (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
@@ -147,7 +150,13 @@ const StoredBackups: FC<{ connectionId: string }> = ({ connectionId }) => {
                 </div>
             )}
             <ErrorNote message={error?.message ?? ''} />
-            {data && backups.length === 0 && <p className="text-sm text-muted-foreground">{t('noBackups')}</p>}
+            {data && all.length === 0 && <p className="text-sm text-muted-foreground">{t('noBackups')}</p>}
+            {all.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3">
+                    <Input className="w-full sm:w-72" value={search} onChange={(event) => { setSearch(event.target.value); }} placeholder={t('searchBackups')} aria-label={t('searchBackups')} data-testid="backup-search" />
+                    <span className="text-xs text-muted-foreground" data-testid="backup-total">{t('backupTotal', { count: backups.length, size: formatBytes(backups.reduce((sum, backup) => sum + backup.Bytes, 0)) })}</span>
+                </div>
+            )}
             {backups.length > 0 && (
                 <ul className="rounded-md border border-border">
                     {backups.map(backup => (

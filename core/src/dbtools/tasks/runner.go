@@ -75,6 +75,13 @@ func (r *runner) run(ctx context.Context) (Status, error) {
 			}
 			return StatusFailed, err
 		}
+	} else if r.spec.Kind == KindSync && r.spec.ScheduleID != "" {
+		if err := r.refreshTargets(ctx); err != nil {
+			if ctx.Err() != nil {
+				return StatusStopped, nil //nolint:nilerr // stopping is why it failed
+			}
+			return StatusFailed, fmt.Errorf("target: %w", err)
+		}
 	}
 	failed := false
 	for i := range r.steps {
@@ -123,27 +130,50 @@ func (r *runner) run(ctx context.Context) (Status, error) {
 	return StatusDone, nil
 }
 
+func (r *runner) databases(ctx context.Context, login int) ([]dbtools.Database, error) {
+	connection, err := OpenTools(ctx, &r.logins[login], "")
+	if err != nil {
+		return nil, err
+	}
+	return connection.Tools.Databases(ctx, connection.Config)
+}
+
+// existingTargets names the databases of the login that is written to.
+func (r *runner) existingTargets(ctx context.Context) (map[string]bool, error) {
+	targets, err := r.databases(ctx, len(r.logins)-1)
+	if err != nil {
+		return nil, err
+	}
+	existing := make(map[string]bool, len(targets))
+	for i := range targets {
+		existing[targets[i].Name] = true
+	}
+	return existing, nil
+}
+
+// refreshTargets decides again which databases have to be created, because an
+// earlier run of the schedule may have done that.
+func (r *runner) refreshTargets(ctx context.Context) error {
+	existing, err := r.existingTargets(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range r.steps {
+		r.steps[i].Create = !existing[r.steps[i].Target]
+	}
+	return nil
+}
+
 // expand looks up the databases of a task for all of them.
 func (r *runner) expand(ctx context.Context) error {
-	list := func(login int) ([]dbtools.Database, error) {
-		connection, err := OpenTools(ctx, &r.logins[login], "")
-		if err != nil {
-			return nil, err
-		}
-		return connection.Tools.Databases(ctx, connection.Config)
-	}
-	databases, err := list(0)
+	databases, err := r.databases(ctx, 0)
 	if err != nil {
 		return err
 	}
 	existing := map[string]bool{}
 	if r.spec.Kind == KindSync {
-		targets, err := list(len(r.logins) - 1)
-		if err != nil {
+		if existing, err = r.existingTargets(ctx); err != nil {
 			return err
-		}
-		for i := range targets {
-			existing[targets[i].Name] = true
 		}
 	}
 	items := []Item{}
@@ -206,7 +236,7 @@ func (r *runner) perform(ctx context.Context, ordinal int) error {
 	case KindSearch:
 		step.Search, err = connection.Tools.SearchValues(ctx, connection.Config, r.spec.Term, r.spec.Exact)
 	case KindMaintain:
-		err = connection.Tools.Maintain(ctx, connection.Config, r.spec.Action, r.spec.Schema, r.spec.Table)
+		step.Notes, err = connection.Tools.Maintain(ctx, connection.Config, r.spec.Action, r.spec.Schema, r.spec.Table)
 	case KindScript:
 		mode := r.spec.Mode
 		if r.logins[step.Login].Credentials.ReadOnly {
@@ -247,7 +277,10 @@ func (r *runner) backup(ctx context.Context, step *Step) error {
 		return err
 	}
 	step.BackupID, step.Bytes = id, size
-	return r.manager.prune(r.spec, step.Database)
+	if err := r.manager.prune(r.spec, step.Database); err != nil {
+		step.Notes = append(step.Notes, "older backups could not be deleted: "+err.Error())
+	}
+	return nil
 }
 
 // prune deletes the oldest backups of a schedule once a newer one is complete.
@@ -439,9 +472,9 @@ func (r *runner) sync(ctx context.Context, ordinal int) error {
 
 	compareOnly := !r.spec.Structure && r.spec.Data == nil
 	request := jobs.Request{Write: r.spec.Data, Confirmed: r.spec.Confirmed}
-	available := map[string]bool{}
+	existing, available := map[string]bool{}, map[string]bool{}
 	for i := range after.tables {
-		available[after.tables[i].ID()] = true
+		existing[after.tables[i].ID()], available[after.tables[i].ID()] = true, true
 	}
 	if r.spec.Structure {
 		skipped := 0
@@ -465,14 +498,26 @@ func (r *runner) sync(ctx context.Context, ordinal int) error {
 				return err
 			}
 			request.PlanHash = plan.Hash
+			for _, item := range plan.Skipped {
+				step.Notes = append(step.Notes, fmt.Sprintf("%s was left out: %s has to be synced by hand", item.ID, item.Cause))
+				if name, ok := strings.CutPrefix(item.ID, "table:"); ok && !existing[name] {
+					delete(available, name)
+				}
+			}
 		}
 	}
 	if r.spec.Data != nil || compareOnly {
+		missing := []string{}
 		for i := range before.tables {
 			table := &before.tables[i]
 			if available[table.ID()] {
 				request.Tables = append(request.Tables, jobs.TableRequest{Schema: table.Schema, Name: table.Name})
+			} else {
+				missing = append(missing, table.ID())
 			}
+		}
+		if len(missing) > 0 && r.spec.Data != nil && !r.spec.Structure {
+			step.Notes = append(step.Notes, "tables that do not exist in the target were left out: "+strings.Join(missing, ", "))
 		}
 	}
 	if len(request.Tables) == 0 {

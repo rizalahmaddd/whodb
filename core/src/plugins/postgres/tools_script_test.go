@@ -55,3 +55,15 @@ func TestScriptStatements(t *testing.T) {
 		t.Fatal("client copies must be recognized")
 	}
 }
+
+func TestScriptStatementsKeepsRulesAndEscapesTogether(t *testing.T) {
+	for script, want := range map[string]int{
+		`SELECT E'it''s \'; still'; SELECT 2; SELECT 3`:                                    3,
+		`CREATE RULE r AS ON INSERT TO t DO ALSO (DELETE FROM a; DELETE FROM b); SELECT 2`: 2,
+		`SELECT ');'; SELECT (1)`:                                                          2,
+	} {
+		if got := scriptStatements(script); len(got) != want {
+			t.Errorf("%s: got %d statements, want %d", script, len(got), want)
+		}
+	}
+}

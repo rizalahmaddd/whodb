@@ -482,3 +482,84 @@ func TestSchedules(t *testing.T) {
 		t.Fatal("the schedule is still there")
 	}
 }
+
+// A database that the first run creates exists for every later one.
+func TestScheduledSyncOfNewDatabaseRunsAgain(t *testing.T) {
+	manager, _ := newManager(t)
+	from, to := newServer(t, "SOURCE"), newServer(t, "TARGET")
+	to.prefix = from.prefix
+	database := from.create("fresh", shop)
+	to.drop(database)
+	schedule, err := manager.SaveSchedule([]tasks.Login{from.login, to.login}, &tasks.Schedule{
+		Name: "copy", Cadence: tasks.Cadence{Unit: tasks.UnitHours, Every: 1},
+		Spec: tasks.Spec{Kind: tasks.KindSync, Structure: true, Data: &jobs.Options{Insert: true, Triggers: jobs.TriggersSkip}, Items: []tasks.Item{{Database: database, Target: database, Create: true}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rows := range []string{"500", "501", "501"} {
+		task, err := manager.RunSchedule(schedule.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if task = wait(t, manager, task.ID); task.Status != tasks.StatusDone || to.query(database, "SELECT count(*) FROM customer") != rows {
+			t.Fatalf("unexpected run %+v", task)
+		}
+		if rows == "500" {
+			from.query(database, "INSERT INTO customer VALUES (501, 'late')")
+		} else {
+			to.query("test_db", "DROP DATABASE IF EXISTS "+database+" WITH (FORCE)")
+		}
+	}
+	held := []string{access(from.login), access(to.login)}
+	schedules, err := manager.Schedules(held)
+	if err != nil || schedules[0].LastStatus != tasks.StatusDone {
+		t.Fatalf("the last result is missing: %v %+v", err, schedules)
+	}
+	from.query("test_db", "DROP DATABASE "+database+" WITH (FORCE)")
+	task, err := manager.RunSchedule(schedule.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wait(t, manager, task.ID)
+	if schedules, _ = manager.Schedules(held); schedules[0].LastStatus != tasks.StatusFailed {
+		t.Fatalf("a failed run must be visible: %+v", schedules[0])
+	}
+}
+
+func TestEditedScheduleStaysPausedAndInPlace(t *testing.T) {
+	manager, _ := newManager(t)
+	from := newServer(t, "SOURCE")
+	save := func(schedule *tasks.Schedule) *tasks.Schedule {
+		t.Helper()
+		saved, err := manager.SaveSchedule([]tasks.Login{from.login}, schedule)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved
+	}
+	spec := tasks.Spec{Kind: tasks.KindBackup, All: true, KeepLast: 1}
+	cadence := tasks.Cadence{Unit: tasks.UnitHours, Every: 1}
+	first := save(&tasks.Schedule{Name: "first", Spec: spec, Cadence: cadence})
+	second := save(&tasks.Schedule{Name: "second", Spec: spec, Cadence: cadence})
+	if err := manager.SetScheduleEnabled(second.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	save(&tasks.Schedule{ID: second.ID, Name: "renamed", Spec: spec, Cadence: cadence})
+	schedules, err := manager.Schedules([]string{access(from.login)})
+	if err != nil || len(schedules) != 2 || schedules[0].ID != first.ID || schedules[1].Name != "renamed" || schedules[1].Enabled {
+		t.Fatalf("unexpected schedules %v %+v", err, schedules)
+	}
+}
+
+func TestDataSyncNamesTablesMissingInTarget(t *testing.T) {
+	manager, _ := newManager(t)
+	from, to := newServer(t, "SOURCE"), newServer(t, "TARGET")
+	to.prefix = from.prefix
+	database := from.create("partly", shop)
+	to.create("partly", "CREATE TABLE customer (id int PRIMARY KEY, name text)")
+	task := run(t, manager, tasks.Spec{Kind: tasks.KindSync, Data: &jobs.Options{Insert: true, Triggers: jobs.TriggersSkip}, Items: []tasks.Item{{Database: database, Target: database}}}, from.login, to.login)
+	if task.Status != tasks.StatusDone || task.Steps[0].State != tasks.StateWarning || !strings.Contains(strings.Join(task.Steps[0].Notes, " "), "public.invoice") {
+		t.Fatalf("the missing table is not mentioned: %+v", task.Steps[0])
+	}
+}

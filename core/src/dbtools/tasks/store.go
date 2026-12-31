@@ -106,7 +106,11 @@ func openStore(dataDir, encryptionKey string) (*store, error) {
 		return nil, fmt.Errorf("tools store: migrate: %w", err)
 	}
 	s := &store{db: db, key: encryptionKey, backups: backups}
-	return s, errors.Join(s.interruptTasks(), s.deleteOldTasks(), s.deletePartialFiles())
+	if err := errors.Join(s.interruptTasks(), s.deleteOldTasks(), s.deletePartialFiles()); err != nil {
+		s.close()
+		return nil, fmt.Errorf("tools store: %w", err)
+	}
+	return s, nil
 }
 
 func (s *store) close() {
@@ -122,17 +126,21 @@ func (s *store) interruptTasks() error {
 		return err
 	}
 	for i := range rows {
-		_, steps, err := s.task(rows[i].ID)
-		if err == nil {
-			for ordinal := range steps {
-				if steps[ordinal].State == StateRunning {
-					steps[ordinal].State = StateStopped
-					err = errors.Join(err, s.saveStep(rows[i].ID, ordinal, &steps[ordinal]))
-				}
-			}
-		}
-		if err := errors.Join(err, s.db.Model(&rows[i]).Update("status", StatusStopped).Error); err != nil {
+		if err := s.db.Model(&rows[i]).Update("status", StatusStopped).Error; err != nil {
 			return err
+		}
+		_, steps, err := s.task(rows[i].ID)
+		if err != nil {
+			continue // the encryption key was replaced
+		}
+		for ordinal := range steps {
+			if steps[ordinal].State != StateRunning {
+				continue
+			}
+			steps[ordinal].State = StateStopped
+			if err := s.saveStep(rows[i].ID, ordinal, &steps[ordinal]); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

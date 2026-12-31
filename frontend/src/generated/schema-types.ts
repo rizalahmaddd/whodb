@@ -376,7 +376,7 @@ export type Mutation = {
   __typename?: 'Mutation';
   AddSourceRow: StatusResponse;
   CancelSourceBackupUpload: StatusResponse;
-  ChangeSourceRole: StatusResponse;
+  ChangeSourceRole: SourceRoleChangeResult;
   CreateSourceObject: StatusResponse;
   CreateSourceObjectFromDefinition: StatusResponse;
   DeleteSourceBackup: StatusResponse;
@@ -1416,6 +1416,11 @@ export type SourceRoleChangeInput = {
   Role: Scalars['String']['input'];
 };
 
+export type SourceRoleChangeResult = {
+  __typename?: 'SourceRoleChangeResult';
+  Warnings: Array<Scalars['String']['output']>;
+};
+
 export type SourceRoleStatement = {
   __typename?: 'SourceRoleStatement';
   Database: Scalars['String']['output'];
@@ -1431,6 +1436,8 @@ export type SourceSslMode = {
 export type SourceSchedule = {
   __typename?: 'SourceSchedule';
   Clock: Scalars['String']['output'];
+  ConnectionId: Scalars['String']['output'];
+  Data?: Maybe<SourceScheduleData>;
   Databases: Array<Scalars['String']['output']>;
   Enabled: Scalars['Boolean']['output'];
   Every: Scalars['Int']['output'];
@@ -1439,14 +1446,26 @@ export type SourceSchedule = {
   Kind: SourceTaskKind;
   LastError: Scalars['String']['output'];
   LastRun?: Maybe<Scalars['String']['output']>;
+  LastStatus?: Maybe<SourceTaskStatus>;
   LastTaskId: Scalars['String']['output'];
   Name: Scalars['String']['output'];
   NextRun: Scalars['String']['output'];
   Source: Scalars['String']['output'];
+  Structure: Scalars['Boolean']['output'];
   Target: Scalars['String']['output'];
+  TargetConnectionId?: Maybe<Scalars['String']['output']>;
   Unit: SourceScheduleUnit;
   Weekday: Scalars['Int']['output'];
   Zone: Scalars['String']['output'];
+};
+
+export type SourceScheduleData = {
+  __typename?: 'SourceScheduleData';
+  Backup: Scalars['Boolean']['output'];
+  Delete: Scalars['Boolean']['output'];
+  Insert: Scalars['Boolean']['output'];
+  Triggers: SourceSyncTriggerPolicy;
+  Update: Scalars['Boolean']['output'];
 };
 
 export type SourceScheduleInput = {
@@ -1652,6 +1671,7 @@ export type SourceSyncPlan = {
   Hash: Scalars['String']['output'];
   Items: Array<Scalars['String']['output']>;
   Mentioned: Array<Scalars['String']['output']>;
+  Skipped: Array<SourceSyncSkippedItem>;
   Statements: Array<SourceSyncStatement>;
   Tables: Array<Scalars['String']['output']>;
 };
@@ -1721,6 +1741,13 @@ export type SourceSyncSide = {
 export type SourceSyncSideInput = {
   ConnectionId: Scalars['String']['input'];
   Database: Scalars['String']['input'];
+};
+
+export type SourceSyncSkippedItem = {
+  __typename?: 'SourceSyncSkippedItem';
+  Cause: Scalars['String']['output'];
+  Id: Scalars['String']['output'];
+  Reason: Scalars['String']['output'];
 };
 
 export enum SourceSyncStage {
@@ -1822,6 +1849,7 @@ export type SourceTableHealth = {
 export type SourceTask = {
   __typename?: 'SourceTask';
   CreatedAt: Scalars['String']['output'];
+  Databases: Array<Scalars['String']['output']>;
   Detail: Scalars['String']['output'];
   Error: Scalars['String']['output'];
   Id: Scalars['String']['output'];

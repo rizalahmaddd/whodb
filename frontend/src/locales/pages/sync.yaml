@@ -68,7 +68,9 @@ en_US:
   manual.rangeType: Range types are only reported.
   manual.foreignTable: Foreign tables depend on servers outside the database, so they are only reported.
   manual.partitioned: Partitioned and inherited tables are only reported.
-  manual.aggregate: Aggregates are only reported.
+  manual.typeChange: This type changed in a way that has to be synced by hand.
+  manual.tableOptions: Storage and row security options of an existing table have to be synced by hand.
+  manual.generatedColumn: Switching between a generated and a plain column has to be done by hand.
   manual.nativeFunction: Functions written in C depend on files on the server, so they are only reported.
   manual.policy: Row security policies are only reported.
   manual.rule: Rules are only reported.
@@ -77,6 +79,9 @@ en_US:
   planEmpty: The tables already exist, so there is no SQL to run.
   planDescription: "{count} statements will run on {database}."
   planDescription_one: "{count} statement will run on {database}."
+  planSkipped: "{count} selected objects are left out because they need something that has to be synced by hand:"
+  planSkipped_one: "{count} selected object is left out because it needs something that has to be synced by hand:"
+  planSkippedNeededBy: "Needed by: {items}"
   planAdded: "Added because the selection needs them: {items}"
   planMentioned: "Functions in the selection mention objects the target does not have: {items}"
   planAddMentioned: Add these objects

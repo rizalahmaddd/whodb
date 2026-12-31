@@ -54,7 +54,7 @@ query SourceRolePlan($connectionId: String!, $change: SourceRoleChangeInput!) {
 }
 
 mutation ChangeSourceRole($connectionId: String!, $change: SourceRoleChangeInput!) {
-    ChangeSourceRole(connectionId: $connectionId, change: $change) { Status }
+    ChangeSourceRole(connectionId: $connectionId, change: $change) { Warnings }
 }
 
 query SourceNameSearch($connectionId: String!, $databases: [String!]!, $term: String!) {
@@ -80,7 +80,7 @@ query SourceTask($id: String!) {
 }
 
 query SourceTasks($kinds: [SourceTaskKind!]) {
-    SourceTasks(kinds: $kinds) { Id Kind Status Error Source Target Detail Scheduled CreatedAt }
+    SourceTasks(kinds: $kinds) { Id Kind Status Error Source Target Detail Databases Scheduled CreatedAt }
 }
 
 mutation StartSourceTask($task: SourceTaskInput!) {
@@ -121,7 +121,8 @@ mutation CancelSourceBackupUpload($id: String!) {
 
 query SourceSchedules {
     SourceSchedules {
-        Id Name Kind Source Target Databases KeepLast Unit Every Clock Weekday Zone Enabled NextRun LastRun LastTaskId LastError
+        Id Name Kind Source Target ConnectionId TargetConnectionId Databases Structure KeepLast Unit Every Clock Weekday Zone Enabled NextRun LastRun LastTaskId LastStatus LastError
+        Data { Insert Update Delete Backup Triggers }
     }
 }
 

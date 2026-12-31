@@ -79,7 +79,8 @@ type relationDetail struct {
 	// shape is the part of the object CREATE OR REPLACE cannot change.
 	shape     []string
 	populated bool
-	procedure bool
+	// routine is the keyword of a function, procedure or aggregate.
+	routine string
 	// create is the CREATE clause before the name and options what follows it.
 	create, options string
 	rowLevel        []string
@@ -396,6 +397,27 @@ func childID(kind, table, name string) string {
 	return kind + ":" + parent + ":" + name
 }
 
+const routineAggregate = "AGGREGATE"
+
+// aggregateOptions renders the options of CREATE AGGREGATE. Defaults are left
+// out, except for FINALFUNC_MODIFY, whose default depends on the kind.
+const aggregateOptions = `concat_ws(E',\n\t',
+	'SFUNC = ' || g.aggtransfn::regproc, 'STYPE = ' || format_type(g.aggtranstype, NULL),
+	'SSPACE = ' || NULLIF(g.aggtransspace, 0),
+	'FINALFUNC = ' || NULLIF(g.aggfinalfn::oid, 0)::regproc, CASE WHEN g.aggfinalextra THEN 'FINALFUNC_EXTRA' END,
+	CASE WHEN g.aggfinalfn::oid <> 0 THEN 'FINALFUNC_MODIFY = ' || CASE g.aggfinalmodify WHEN 'r' THEN 'READ_ONLY' WHEN 's' THEN 'SHAREABLE' ELSE 'READ_WRITE' END END,
+	'COMBINEFUNC = ' || NULLIF(g.aggcombinefn::oid, 0)::regproc,
+	'SERIALFUNC = ' || NULLIF(g.aggserialfn::oid, 0)::regproc, 'DESERIALFUNC = ' || NULLIF(g.aggdeserialfn::oid, 0)::regproc,
+	'INITCOND = ' || quote_literal(g.agginitval),
+	'MSFUNC = ' || NULLIF(g.aggmtransfn::oid, 0)::regproc, 'MINVFUNC = ' || NULLIF(g.aggminvtransfn::oid, 0)::regproc,
+	'MSTYPE = ' || format_type(NULLIF(g.aggmtranstype, 0), NULL), 'MSSPACE = ' || NULLIF(g.aggmtransspace, 0),
+	'MFINALFUNC = ' || NULLIF(g.aggmfinalfn::oid, 0)::regproc, CASE WHEN g.aggmfinalextra THEN 'MFINALFUNC_EXTRA' END,
+	CASE WHEN g.aggmfinalfn::oid <> 0 THEN 'MFINALFUNC_MODIFY = ' || CASE g.aggmfinalmodify WHEN 'r' THEN 'READ_ONLY' WHEN 's' THEN 'SHAREABLE' ELSE 'READ_WRITE' END END,
+	'MINITCOND = ' || quote_literal(g.aggminitval),
+	(SELECT 'SORTOP = OPERATOR(' || quote_ident(sn.nspname) || '.' || o.oprname || ')' FROM pg_operator o JOIN pg_namespace sn ON sn.oid = o.oprnamespace WHERE o.oid = g.aggsortop),
+	CASE p.proparallel WHEN 's' THEN 'PARALLEL = SAFE' WHEN 'r' THEN 'PARALLEL = RESTRICTED' END,
+	CASE WHEN g.aggkind = 'h' THEN 'HYPOTHETICAL' END)`
+
 func (r *structureReader) functions(ctx context.Context) error {
 	type row struct {
 		OID                        uint32
@@ -403,43 +425,44 @@ func (r *structureReader) functions(ctx context.Context) error {
 		Definition, Shape          string
 		Kind, Language             string
 		Owner, Comment, Identifier string
+		Signature                  string
 		Grants                     []string
 		HasACL                     bool
 	}
 	return collect(ctx, r.conn, `
 		SELECT p.oid, n.nspname, p.proname, oidvectortypes(p.proargtypes),
-			CASE WHEN p.prokind = 'a' THEN 'AGGREGATE' ELSE pg_get_functiondef(p.oid) END,
-			pg_get_function_arguments(p.oid) || ' -> ' || COALESCE(pg_get_function_result(p.oid), ''),
+			CASE WHEN p.prokind = 'a' THEN `+aggregateOptions+` ELSE pg_get_functiondef(p.oid) END,
+			pg_get_function_arguments(p.oid) || ' -> ' || COALESCE(pg_get_function_result(p.oid), '') || COALESCE(' ' || g.aggkind::text || g.aggnumdirectargs, ''),
 			p.prokind::text, l.lanname, quote_ident(pg_get_userbyid(p.proowner)), COALESCE(quote_literal(obj_description(p.oid, 'pg_proc')), ''),
-			quote_ident(n.nspname) || '.' || quote_ident(p.proname) || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+			quote_ident(n.nspname) || '.' || quote_ident(p.proname) || '(' || CASE WHEN p.prokind = 'a' AND p.pronargs = 0 THEN '*' ELSE pg_get_function_identity_arguments(p.oid) END || ')',
+			quote_ident(n.nspname) || '.' || quote_ident(p.proname) || '(' || oidvectortypes(p.proargtypes) || ')',
 			COALESCE((SELECT array_agg(a.privilege_type || '|' || CASE a.grantee WHEN 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(a.grantee)) END || CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END)
 				FROM aclexplode(p.proacl) a), '{}'), p.proacl IS NOT NULL
-		FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_language l ON l.oid = p.prolang
+		FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_language l ON l.oid = p.prolang LEFT JOIN pg_aggregate g ON g.aggfnoid = p.oid
 		WHERE `+userSchemas+` AND `+notFromExtension("pg_proc", "p.oid"), func(p *row) {
 		object := &dbsync.Object{
 			ID: kindFunction + ":" + dbsync.TableID(p.Schema, p.Name) + "(" + p.Arguments + ")", Kind: kindFunction,
 			Schema: p.Schema, Name: p.Name + "(" + p.Arguments + ")", Definition: strings.TrimSpace(p.Definition),
 		}
+		routine, grantee := "FUNCTION", "FUNCTION "+p.Identifier
 		switch {
 		case p.Kind == "a":
-			object.Manual = "aggregate"
+			routine = routineAggregate
+			object.Definition = routine + " " + p.Identifier + " (\n\t" + object.Definition + "\n)"
+			// GRANT knows aggregates only as functions with plain argument types.
+			grantee = "FUNCTION " + p.Signature
 		case p.Language == "c" || p.Language == "internal":
 			object.Manual = "nativeFunction"
+		case p.Kind == "p":
+			routine, grantee = "PROCEDURE", "PROCEDURE "+p.Identifier
 		}
-		detail := &relationDetail{owner: p.Owner, comment: p.Comment, shape: []string{p.Shape, p.Identifier}, procedure: p.Kind == "p"}
+		detail := &relationDetail{owner: p.Owner, comment: p.Comment, shape: []string{p.Shape, p.Identifier}, routine: routine}
 		if p.HasACL {
-			detail.grants = grantStatements(routineKeyword(detail)+" "+p.Identifier, p.Grants)
+			detail.grants = grantStatements(grantee, p.Grants)
 		}
 		object.Detail = detail
 		r.add(object, objectAddress{"pg_proc", p.OID, 0})
 	})
-}
-
-func routineKeyword(detail *relationDetail) string {
-	if detail.procedure {
-		return "PROCEDURE"
-	}
-	return "FUNCTION"
 }
 
 func (r *structureReader) columns(ctx context.Context) error {

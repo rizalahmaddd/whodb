@@ -98,7 +98,7 @@ export const ActivityPage: FC = () => {
                                 <td className="tabular-nums">{session.Pid}</td>
                                 <td><p className={ph.mask}>{[session.User, session.Database].filter(Boolean).join(' / ')}</p><p className="text-xs text-muted-foreground">{[session.Application, session.Client].filter(Boolean).join(' · ')}</p></td>
                                 <td>
-                                    <Badge variant={session.State === 'active' ? 'default' : 'outline'}>{session.State}</Badge>
+                                    {session.State && <Badge variant={session.State === 'active' ? 'default' : 'outline'}>{session.State}</Badge>}
                                     {session.BlockedBy.length > 0 && <p className="mt-1 text-xs font-medium text-destructive" data-testid="activity-blocked">{t('blockedBy', { pids: session.BlockedBy.join(', ') })}</p>}
                                     {blockers.has(session.Pid) && <p className="mt-1 text-xs font-medium text-destructive">{t('blocksOthers')}</p>}
                                     {session.Wait && <p className="mt-1 text-xs text-muted-foreground">{t('waitsFor', { wait: session.Wait })}</p>}
@@ -106,12 +106,11 @@ export const ActivityPage: FC = () => {
                                 <td className={cn('whitespace-nowrap text-right tabular-nums', session.State !== 'idle' && session.Seconds >= slowSeconds && 'font-medium text-destructive')}>{formatDuration(session.Seconds)}</td>
                                 <td className="max-w-md"><p className={`line-clamp-4 break-words font-mono text-xs ${ph.mask}`} title={session.Query}>{session.Query}</p></td>
                                 <td>
-                                    {session.Own ? <span className="text-xs text-muted-foreground">{t('ownSession')}</span> : (
-                                        <div className="flex justify-end gap-2">
-                                            {session.State === 'active' && <Button size="sm" variant="outline" disabled={locked} onClick={() => { setEnding({ session, terminate: false }); }} data-testid="activity-cancel">{t('cancelQuery')}</Button>}
-                                            <Button size="sm" variant="outline" disabled={locked} onClick={() => { setEnding({ session, terminate: true }); }} data-testid="activity-end">{t('endSession')}</Button>
-                                        </div>
-                                    )}
+                                    <div className="flex items-center justify-end gap-2">
+                                        {session.Own && <span className="text-xs text-muted-foreground">{t('ownSession')}</span>}
+                                        {session.State === 'active' && <Button size="sm" variant="outline" disabled={locked} onClick={() => { setEnding({ session, terminate: false }); }} data-testid="activity-cancel">{t('cancelQuery')}</Button>}
+                                        {!session.Own && <Button size="sm" variant="outline" disabled={locked} onClick={() => { setEnding({ session, terminate: true }); }} data-testid="activity-end">{t('endSession')}</Button>}
+                                    </div>
                                 </td>
                             </tr>
                         ))}

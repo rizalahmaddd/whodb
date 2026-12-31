@@ -66,13 +66,13 @@ var dollarTag = regexp.MustCompile(`^\$([A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*
 func scriptStatements(script string) []scriptStatement {
 	statements := []scriptStatement{}
 	var current scriptStatement
-	start, atomic, previous := 0, 0, ""
+	start, atomic, parentheses, previous := 0, 0, 0, ""
 	finish := func(end int) {
 		if len(current.words) > 0 || strings.TrimSpace(current.sql) != "" {
 			current.sql = strings.TrimSpace(script[start:end])
 			statements = append(statements, current)
 		}
-		current, atomic, previous = scriptStatement{}, 0, ""
+		current, atomic, parentheses, previous = scriptStatement{}, 0, 0, ""
 	}
 	for i := 0; i < len(script); {
 		rest := script[i:]
@@ -102,12 +102,17 @@ func scriptStatements(script string) []scriptStatement {
 			}
 		case c == '\'' || c == '"':
 			escapes := c == '\'' && strings.EqualFold(previous, "E") && i > 0 && isWordByte(script[i-1])
-			for i++; i < len(script) && script[i] != c; i++ {
+			for i++; i < len(script); i++ {
 				if escapes && script[i] == '\\' {
+					i++
+				} else if script[i] == c {
+					if !strings.HasPrefix(script[i+1:], string(c)) {
+						break
+					}
 					i++
 				}
 			}
-			i++ // a doubled quote simply opens the next string
+			i++
 			current.sql = "?"
 			previous = ""
 		case c == '$' && dollarTag.MatchString(rest):
@@ -146,7 +151,7 @@ func scriptStatements(script string) []scriptStatement {
 			}
 			previous = word
 			i = end
-		case c == ';' && atomic == 0:
+		case c == ';' && atomic == 0 && parentheses == 0:
 			finish(i)
 			i++
 			start = i
@@ -154,6 +159,12 @@ func scriptStatements(script string) []scriptStatement {
 			if c != ' ' && c != '\t' && c != '\n' && c != '\r' {
 				previous = ""
 				current.sql = "?"
+			}
+			switch c { // the actions of CREATE RULE are separated inside of them
+			case '(':
+				parentheses++
+			case ')':
+				parentheses = max(0, parentheses-1)
 			}
 			i++
 		}

@@ -73,6 +73,15 @@ func (p *PostgresPlugin) SearchNames(ctx context.Context, config *engine.PluginC
 
 var uuidPattern = regexp.MustCompile(`^(?i)[0-9a-f]{8}-?([0-9a-f]{4}-?){3}[0-9a-f]{12}$`)
 
+var uuidPart = regexp.MustCompile(`^(?i)[0-9a-f-]+$`)
+
+// partPatterns tells by type category which terms numbers and dates can contain
+// once they are written as text.
+var partPatterns = map[string]*regexp.Regexp{
+	"N": regexp.MustCompile(`^(?i)[0-9.,$e+-]+$`),
+	"D": regexp.MustCompile(`^[0-9:. +-]+$`),
+}
+
 type searchColumn struct {
 	Table      uint32
 	Schema     string
@@ -85,9 +94,12 @@ type searchColumn struct {
 // condition matches a column against $1, or returns nothing when the column
 // cannot hold the term. Equality keeps the column bare so an index can help.
 func (c *searchColumn) condition(term string, exact bool) string {
-	column := "t." + quoteName("", c.Name)
+	column := "whodb_row." + quoteName("", c.Name)
 	if !exact {
 		if c.Category == "S" || c.Category == "E" || c.Type == "json" || c.Type == "jsonb" || c.Type == "xml" {
+			return column + "::text ILIKE $1::text"
+		}
+		if pattern := partPatterns[c.Category]; pattern != nil && pattern.MatchString(term) || c.Type == "uuid" && uuidPart.MatchString(term) {
 			return column + "::text ILIKE $1::text"
 		}
 		return ""
@@ -113,7 +125,7 @@ func (c *searchColumn) condition(term string, exact bool) string {
 		}
 		return ""
 	}
-	if c.Category == "S" || c.Category == "E" {
+	if pattern := partPatterns[c.Category]; c.Category == "S" || c.Category == "E" || pattern != nil && pattern.MatchString(term) {
 		return column + "::text = $1::text"
 	}
 	return ""
@@ -185,8 +197,8 @@ func searchTable(ctx context.Context, conn *pgx.Conn, columns []searchColumn, te
 	for i, condition := range conditions {
 		flags[i] = "COALESCE(" + condition + ", false)"
 	}
-	query := "SELECT ARRAY[" + strings.Join(flags, ", ") + "], left(row_to_json(t)::text, " + strconv.Itoa(maxSearchRowText) + ") FROM " +
-		quoteName(columns[0].Schema, columns[0].Relation) + " t WHERE " + strings.Join(conditions, " OR ") + " LIMIT " + strconv.Itoa(searchRowsPerTable)
+	query := "SELECT ARRAY[" + strings.Join(flags, ", ") + "], left(row_to_json(whodb_row)::text, " + strconv.Itoa(maxSearchRowText) + ") FROM " +
+		quoteName(columns[0].Schema, columns[0].Relation) + " whodb_row WHERE " + strings.Join(conditions, " OR ") + " LIMIT " + strconv.Itoa(searchRowsPerTable)
 	matches := []dbtools.ValueMatch{}
 	index := map[string]int{}
 	err := pgx.BeginTxFunc(ctx, conn, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {

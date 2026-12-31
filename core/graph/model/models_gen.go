@@ -658,6 +658,10 @@ type SourceRoleChangeInput struct {
 	Access    *SourceAccessLevel `json:"Access,omitempty"`
 }
 
+type SourceRoleChangeResult struct {
+	Warnings []string `json:"Warnings"`
+}
+
 type SourceRoleStatement struct {
 	Database string `json:"Database"`
 	SQL      string `json:"SQL"`
@@ -669,23 +673,36 @@ type SourceSSLMode struct {
 }
 
 type SourceSchedule struct {
-	ID         string             `json:"Id"`
-	Name       string             `json:"Name"`
-	Kind       SourceTaskKind     `json:"Kind"`
-	Source     string             `json:"Source"`
-	Target     string             `json:"Target"`
-	Databases  []string           `json:"Databases"`
-	KeepLast   int                `json:"KeepLast"`
-	Unit       SourceScheduleUnit `json:"Unit"`
-	Every      int                `json:"Every"`
-	Clock      string             `json:"Clock"`
-	Weekday    int                `json:"Weekday"`
-	Zone       string             `json:"Zone"`
-	Enabled    bool               `json:"Enabled"`
-	NextRun    string             `json:"NextRun"`
-	LastRun    *string            `json:"LastRun,omitempty"`
-	LastTaskID string             `json:"LastTaskId"`
-	LastError  string             `json:"LastError"`
+	ID                 string              `json:"Id"`
+	Name               string              `json:"Name"`
+	Kind               SourceTaskKind      `json:"Kind"`
+	ConnectionID       string              `json:"ConnectionId"`
+	TargetConnectionID *string             `json:"TargetConnectionId,omitempty"`
+	Structure          bool                `json:"Structure"`
+	Data               *SourceScheduleData `json:"Data,omitempty"`
+	Source             string              `json:"Source"`
+	Target             string              `json:"Target"`
+	Databases          []string            `json:"Databases"`
+	KeepLast           int                 `json:"KeepLast"`
+	Unit               SourceScheduleUnit  `json:"Unit"`
+	Every              int                 `json:"Every"`
+	Clock              string              `json:"Clock"`
+	Weekday            int                 `json:"Weekday"`
+	Zone               string              `json:"Zone"`
+	Enabled            bool                `json:"Enabled"`
+	NextRun            string              `json:"NextRun"`
+	LastRun            *string             `json:"LastRun,omitempty"`
+	LastTaskID         string              `json:"LastTaskId"`
+	LastStatus         *SourceTaskStatus   `json:"LastStatus,omitempty"`
+	LastError          string              `json:"LastError"`
+}
+
+type SourceScheduleData struct {
+	Insert   bool                    `json:"Insert"`
+	Update   bool                    `json:"Update"`
+	Delete   bool                    `json:"Delete"`
+	Backup   bool                    `json:"Backup"`
+	Triggers SourceSyncTriggerPolicy `json:"Triggers"`
 }
 
 type SourceScheduleInput struct {
@@ -830,12 +847,13 @@ type SourceSyncOptionsInput struct {
 }
 
 type SourceSyncPlan struct {
-	Hash       string                 `json:"Hash"`
-	Items      []string               `json:"Items"`
-	Tables     []string               `json:"Tables"`
-	Statements []*SourceSyncStatement `json:"Statements"`
-	Added      []string               `json:"Added"`
-	Mentioned  []string               `json:"Mentioned"`
+	Hash       string                   `json:"Hash"`
+	Items      []string                 `json:"Items"`
+	Tables     []string                 `json:"Tables"`
+	Statements []*SourceSyncStatement   `json:"Statements"`
+	Added      []string                 `json:"Added"`
+	Mentioned  []string                 `json:"Mentioned"`
+	Skipped    []*SourceSyncSkippedItem `json:"Skipped"`
 }
 
 type SourceSyncProfile struct {
@@ -897,6 +915,12 @@ type SourceSyncSide struct {
 type SourceSyncSideInput struct {
 	ConnectionID string `json:"ConnectionId"`
 	Database     string `json:"Database"`
+}
+
+type SourceSyncSkippedItem struct {
+	ID     string `json:"Id"`
+	Cause  string `json:"Cause"`
+	Reason string `json:"Reason"`
 }
 
 type SourceSyncStatement struct {
@@ -977,6 +1001,7 @@ type SourceTask struct {
 	Source    string            `json:"Source"`
 	Target    string            `json:"Target"`
 	Detail    string            `json:"Detail"`
+	Databases []string          `json:"Databases"`
 	Scheduled bool              `json:"Scheduled"`
 	Steps     []*SourceTaskStep `json:"Steps"`
 	CreatedAt string            `json:"CreatedAt"`

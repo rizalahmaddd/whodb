@@ -17,7 +17,7 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { Alert, AlertDescription, Badge, Button, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, toast } from '@clidey/ux';
 import type { SourceSchedulesQuery } from '@graphql';
-import { DeleteSourceScheduleDocument, RunSourceScheduleDocument, SaveSourceScheduleDocument, SetSourceScheduleEnabledDocument, SourceSchedulesDocument, SourceScheduleUnit, SourceTaskKind } from '@graphql';
+import { DeleteSourceScheduleDocument, RunSourceScheduleDocument, SaveSourceScheduleDocument, SetSourceScheduleEnabledDocument, SourceSchedulesDocument, SourceScheduleUnit, SourceTaskKind, SourceTaskStatus } from '@graphql';
 import type { FC } from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
@@ -26,6 +26,7 @@ import { ph } from '@/utils/privacy';
 import { Choice, Confirmation, ConnectionPicker, DatabaseList, ErrorNote, Field, LockedNote } from './parts';
 import type { SyncChoices } from './sync-options';
 import { safeChoices, syncInput, SyncOptions, syncWrites } from './sync-options';
+import { TaskStatus } from './task-view';
 import { ToolPage } from './tool-page';
 import { useAfterTask, useDatabases, useOpenTask, useToolConnections } from './tools-api';
 
@@ -33,7 +34,7 @@ type Schedule = SourceSchedulesQuery['SourceSchedules'][number];
 
 const weekdays = [1, 2, 3, 4, 5, 6, 0];
 const maxKept = 365;
-const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** What the server expects as confirmation for a task on every database. */
 const everyDatabase = 'all';
 
@@ -45,22 +46,34 @@ function useWeekdayNames(): string[] {
     }, []);
 }
 
-const ScheduleDialog: FC<{ onClose: () => void; onSaved: () => void }> = ({ onClose, onSaved }) => {
+/** A schedule holds 0 or nothing in the fields its kind does not use. */
+const stored = (value: string | number | undefined, otherwise: string): string => value ? String(value) : otherwise;
+
+/** Reads the choices of a stored sync back into the form. */
+function choicesOf({ Structure: structure, Data: data }: Schedule): SyncChoices {
+    if (!data) return { ...safeChoices, structure, insert: false };
+    const { Insert: insert, Update: update, Delete: remove, Backup: backup, Triggers: triggers } = data;
+    // Without overwriting or deleting, the form does not offer a backup.
+    return { structure, insert, update, remove, backup: update || remove ? backup : safeChoices.backup, triggers };
+}
+
+const ScheduleDialog: FC<{ editing?: Schedule; onClose: () => void; onSaved: () => void }> = ({ editing, onClose, onSaved }) => {
     const { t } = useTranslation('pages/tools');
     const connections = useToolConnections();
     const dayNames = useWeekdayNames();
-    const [name, setName] = useState('');
-    const [kind, setKind] = useState<SourceTaskKind.Backup | SourceTaskKind.Sync>(SourceTaskKind.Backup);
-    const [connectionId, setConnectionId] = useState(connections.current?.Id ?? '');
-    const [targetId, setTargetId] = useState('');
-    const [scope, setScope] = useState<'all' | 'some'>('all');
-    const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-    const [keepLast, setKeepLast] = useState('7');
-    const [choices, setChoices] = useState<SyncChoices>(safeChoices);
-    const [unit, setUnit] = useState(SourceScheduleUnit.Day);
-    const [every, setEvery] = useState('6');
-    const [clock, setClock] = useState('02:00');
-    const [weekday, setWeekday] = useState('0');
+    const [name, setName] = useState(editing?.Name ?? '');
+    const [kind, setKind] = useState<SourceTaskKind.Backup | SourceTaskKind.Sync>(editing?.Kind === SourceTaskKind.Sync ? SourceTaskKind.Sync : SourceTaskKind.Backup);
+    const [connectionId, setConnectionId] = useState(editing?.ConnectionId ?? connections.current?.Id ?? '');
+    const [targetId, setTargetId] = useState(editing?.TargetConnectionId ?? '');
+    const [scope, setScope] = useState<'all' | 'some'>(editing && editing.Databases.length > 0 ? 'some' : 'all');
+    const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(editing?.Databases));
+    const [keepLast, setKeepLast] = useState(stored(editing?.KeepLast, '7'));
+    const [choices, setChoices] = useState<SyncChoices>(editing?.Kind === SourceTaskKind.Sync ? choicesOf(editing) : safeChoices);
+    const [unit, setUnit] = useState(editing?.Unit ?? SourceScheduleUnit.Day);
+    const [every, setEvery] = useState(stored(editing?.Every, '6'));
+    const [clock, setClock] = useState(stored(editing?.Clock, '02:00'));
+    const [weekday, setWeekday] = useState(String(editing?.Weekday ?? 0));
+    const zone = stored(editing?.Zone, localZone);
     const [confirmation, setConfirmation] = useState('');
     const [error, setError] = useState('');
     const { databases, loading, error: listError } = useDatabases(connectionId);
@@ -84,7 +97,7 @@ const ScheduleDialog: FC<{ onClose: () => void; onSaved: () => void }> = ({ onCl
             await save({
                 variables: {
                     schedule: {
-                        Name: name.trim(), Unit: unit, Every: Number(every), Clock: clock, Weekday: Number(weekday), Zone: zone, KeepLast: sync ? undefined : keep,
+                        Id: editing?.Id, Name: name.trim(), Unit: unit, Every: Number(every), Clock: clock, Weekday: Number(weekday), Zone: zone, KeepLast: sync ? undefined : keep,
                         Task: {
                             Kind: kind, ConnectionId: connectionId, TargetConnectionId: sync ? targetId : undefined, All: scope === 'all', Confirmation: mustConfirm ? confirmation : undefined,
                             Items: scope === 'all' ? [] : names.map(database => ({ ConnectionId: connectionId, Database: database, ...(sync ? { Target: database, Create: !existing.has(database) } : {}) })),
@@ -103,7 +116,7 @@ const ScheduleDialog: FC<{ onClose: () => void; onSaved: () => void }> = ({ onCl
     return (
         <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
             <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" data-testid="schedule-dialog">
-                <DialogHeader><DialogTitle>{t('newSchedule')}</DialogTitle><DialogDescription>{t('newScheduleHint')}</DialogDescription></DialogHeader>
+                <DialogHeader><DialogTitle>{editing ? t('editSchedule') : t('newSchedule')}</DialogTitle><DialogDescription>{t('newScheduleHint')}</DialogDescription></DialogHeader>
                 <div className="flex min-w-0 flex-col gap-4">
                     <Field label={t('name')}><Input value={name} maxLength={100} onChange={(event) => { setName(event.target.value); }} aria-label={t('name')} data-testid="schedule-name" /></Field>
                     <Choice label={t('whatToDo')} value={kind} onChange={(value) => { setKind(value); setConfirmation(''); }} testId="schedule-kind" options={[{ value: SourceTaskKind.Backup as const, label: t('kind.BACKUP') }, { value: SourceTaskKind.Sync as const, label: t('kind.SYNC') }]} />
@@ -156,6 +169,7 @@ export const SchedulesPage: FC = () => {
     const [runNow, running] = useMutation(RunSourceScheduleDocument);
     const [remove] = useMutation(DeleteSourceScheduleDocument);
     const [creating, setCreating] = useState(false);
+    const [editing, setEditing] = useState<Schedule>();
     const [deleting, setDeleting] = useState<Schedule>();
     const schedules = data?.SourceSchedules ?? [];
 
@@ -189,19 +203,20 @@ export const SchedulesPage: FC = () => {
                         <li key={schedule.Id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-3 text-sm last:border-b-0" data-testid="schedule" data-name={schedule.Name}>
                             <Switch checked={schedule.Enabled} onCheckedChange={(enabled) => { void act(() => setEnabled({ variables: { id: schedule.Id, enabled } })); }} aria-label={t('enabledOf', { name: schedule.Name })} data-testid="schedule-enabled" />
                             <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
-                                <p className="flex flex-wrap items-center gap-2 font-medium">{schedule.Name}<Badge variant="outline">{t(`kind.${schedule.Kind}`)}</Badge></p>
+                                <p className="flex flex-wrap items-center gap-2 font-medium">{schedule.Name}<Badge variant="outline">{t(`kind.${schedule.Kind}`)}</Badge>{schedule.LastStatus && schedule.LastStatus !== SourceTaskStatus.Done && <TaskStatus status={schedule.LastStatus} />}</p>
                                 <p className={`text-xs text-muted-foreground ${ph.mask}`}>{schedule.Target ? `${schedule.Source} → ${schedule.Target}` : schedule.Source} · {schedule.Databases.length > 0 ? schedule.Databases.join(', ') : t('everyDatabase')}</p>
                                 <p className="text-xs text-muted-foreground">{cadence(schedule)}{schedule.Enabled && ` · ${t('nextRun', { date: new Date(schedule.NextRun).toLocaleString() })}`}{schedule.LastRun && ` · ${t('lastRun', { date: new Date(schedule.LastRun).toLocaleString() })}`}</p>
                                 {schedule.LastError && <p className="text-xs text-destructive">{schedule.LastError}</p>}
                             </div>
                             {schedule.LastTaskId && <Button size="sm" variant="outline" onClick={() => { openTask(schedule.LastTaskId); }}>{t('lastResult')}</Button>}
                             <Button size="sm" variant="outline" disabled={running.loading} onClick={() => { void act(() => run(schedule.Id)); }} data-testid="schedule-run">{t('runNow')}</Button>
+                            <Button size="sm" variant="outline" onClick={() => { setEditing(schedule); }} data-testid="schedule-edit">{t('edit')}</Button>
                             <Button size="sm" variant="outline" onClick={() => { setDeleting(schedule); }} data-testid="schedule-delete">{t('delete')}</Button>
                         </li>
                     ))}
                 </ul>
             )}
-            {creating && <ScheduleDialog onClose={() => { setCreating(false); }} onSaved={() => { void refetch(); }} />}
+            {(creating || editing) && <ScheduleDialog editing={editing} onClose={() => { setCreating(false); setEditing(undefined); }} onSaved={() => { void refetch(); }} />}
             <ConfirmDialog
                 open={deleting != null} onOpenChange={(open) => { if (!open) setDeleting(undefined); }}
                 title={t('deleteScheduleTitle', { name: deleting?.Name ?? '' })} description={t('deleteScheduleDescription')} confirmLabel={t('delete')} cancelLabel={t('cancel')} confirmVariant="destructive"

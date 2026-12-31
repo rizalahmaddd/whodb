@@ -45,6 +45,7 @@ export const RecentTasks: FC<{ kinds: SourceTaskKind[] }> = ({ kinds }) => {
                     <li key={task.Id} className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2 text-sm last:border-b-0">
                         <TaskStatus status={task.Status} />
                         <span className={ph.mask}>{task.Target ? `${task.Source} → ${task.Target}` : task.Source}</span>
+                        {(!task.Detail || task.Databases.length > 0) && <span className={`max-w-80 truncate text-xs text-muted-foreground ${ph.mask}`} title={task.Databases.join(', ')} data-testid="tool-recent-databases">{task.Databases.length > 0 ? task.Databases.join(', ') : t('everyDatabase')}</span>}
                         {task.Detail && <span className={`max-w-80 truncate font-mono text-xs text-muted-foreground ${ph.mask}`}>{task.Detail}</span>}
                         <span className="text-xs text-muted-foreground">{new Date(task.CreatedAt).toLocaleString()}</span>
                         {task.Scheduled && <span className="text-xs text-muted-foreground">{t('scheduled')}</span>}

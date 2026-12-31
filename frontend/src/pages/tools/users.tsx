@@ -15,7 +15,7 @@
  */
 
 import { useLazyQuery, useMutation, useQuery } from '@apollo/client/react';
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, toast } from '@clidey/ux';
+import { Alert, AlertDescription, Badge, Button, CopyButton, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, toast } from '@clidey/ux';
 import type { SourceRoleChangeInput, SourceRolePlanQuery, SourceRolesQuery } from '@graphql';
 import { ChangeSourceRoleDocument, SourceAccessLevel, SourceRoleAction, SourceRolePlanDocument, SourceRolesDocument } from '@graphql';
 import type { FC } from 'react';
@@ -57,6 +57,7 @@ const RoleDialog: FC<{ connectionId: string; editing: Editing; onClose: () => vo
     const [confirmation, setConfirmation] = useState('');
     const [plan, setPlan] = useState<SourceRolePlanQuery['SourceRolePlan']>();
     const [error, setError] = useState('');
+    const [warnings, setWarnings] = useState<string[]>([]);
     const [fetchPlan, planning] = useLazyQuery(SourceRolePlanDocument, { fetchPolicy: 'network-only' });
     const [change, changing] = useMutation(ChangeSourceRoleDocument);
 
@@ -84,22 +85,38 @@ const RoleDialog: FC<{ connectionId: string; editing: Editing; onClose: () => vo
     const apply = async () => {
         setError('');
         try {
-            await change({ variables: { connectionId, change: input } });
+            const { data } = await change({ variables: { connectionId, change: input } });
+            const missed = data?.ChangeSourceRole.Warnings ?? [];
+            setWarnings(missed);
+            if (missed.length > 0) return;
             toast.success(t('roleChanged', { role: input.Role }));
-            onChanged();
             onClose();
         } catch (failure) {
             setError(errorMessage(failure));
+        } finally {
+            // A change that failed halfway keeps what was already applied.
+            onChanged();
         }
     };
 
+    if (warnings.length > 0) {
+        return (
+            <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" data-testid="role-warnings">
+                    <DialogHeader><DialogTitle>{t('roleChanged', { role: input.Role })}</DialogTitle><DialogDescription>{t('roleWarnings')}</DialogDescription></DialogHeader>
+                    <Alert variant="warning"><AlertDescription><ul className={`max-h-80 list-disc overflow-auto pl-4 ${ph.mask}`}>{warnings.map(warning => <li key={warning} className="break-words">{warning}</li>)}</ul></AlertDescription></Alert>
+                    <DialogFooter><Button onClick={onClose}>{t('close')}</Button></DialogFooter>
+                </DialogContent>
+            </Dialog>
+        );
+    }
     return (
         <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
             <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" data-testid="role-dialog">
                 <DialogHeader><DialogTitle>{t(`role.${action}`, { role: editing.role })}</DialogTitle><DialogDescription>{t(`roleHint.${action}`)}</DialogDescription></DialogHeader>
                 <div className="flex min-w-0 flex-col gap-4">
                     {plan ? (
-                        <pre className={`max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border p-3 font-mono text-xs ${ph.mask}`} data-testid="role-plan">{plan.map(statement => `-- ${statement.Database}\n${statement.SQL}`).join('\n\n')}</pre>
+                        <pre className={`max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border p-3 font-mono text-xs ${ph.mask}`} data-testid="role-plan">{plan.map(statement => statement.Database ? `-- ${statement.Database}\n${statement.SQL}` : statement.SQL).join('\n\n')}</pre>
                     ) : (
                         <>
                             {action === SourceRoleAction.Create && <Field label={t('userName')}><Input value={role} onChange={(event) => { setRole(event.target.value); }} aria-label={t('userName')} autoComplete="off" data-testid="role-name" /></Field>}
@@ -108,6 +125,7 @@ const RoleDialog: FC<{ connectionId: string; editing: Editing; onClose: () => vo
                                     <div className="flex gap-2">
                                         <Input className={ph.mask} value={password} onChange={(event) => { setPassword(event.target.value); }} aria-label={t('password')} autoComplete="new-password" data-testid="role-password" />
                                         <Button variant="outline" onClick={() => { setPassword(generatePassword()); }} data-testid="role-generate">{t('generatePassword')}</Button>
+                                        {password && <CopyButton text={password} variant="outline" aria-label={t('copyPassword')} />}
                                     </div>
                                     <p className="text-xs text-muted-foreground">{t('passwordHint')}</p>
                                 </Field>

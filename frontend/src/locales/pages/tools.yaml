@@ -113,6 +113,9 @@ en_US:
   storedBackups: Stored backups
   storedHint: The files stay on the WhoDB server until you delete them. They are not encrypted, so anyone who can read its data folder can read them.
   uploadBackup: Upload a backup
+  searchBackups: Search backups
+  backupTotal: "{count} backups, {size}"
+  backupTotal_one: "{count} backup, {size}"
   noBackups: There are no backups for the connections of this session yet.
   uploaded: Uploaded
   downloadOf: "Download the backup of {name}"
@@ -150,7 +153,7 @@ en_US:
   blockedBy: "Blocked by {pids}"
   blocksOthers: Blocks others
   waitsFor: "Waits for {wait}"
-  ownSession: This session
+  ownSession: WhoDB
   noSessions: Nothing is running right now.
   cancelQuery: Cancel query
   endSession: Close session
@@ -172,6 +175,7 @@ en_US:
   vacuumAll: VACUUM the whole database
   analyzeAll: ANALYZE the whole database
   vacuumHint: VACUUM frees the space of deleted rows for new ones and does not block reading or writing. ANALYZE refreshes the statistics for the query planner.
+  reindexHint: Rebuilds the indexes of this table without blocking it. Helps when they are much larger than the table needs.
   indexes: Indexes
   index: Index
   deadRows: Dead rows
@@ -183,7 +187,7 @@ en_US:
   issue: Problem
   fix: Fix
   index.UNUSED: Never used since the statistics began.
-  index.DUPLICATE: "Same as {twin}."
+  index.DUPLICATE: "Already covered by {twin}."
   index.INVALID: Broken by a build that did not finish. The server does not use it.
   indexHint: "Statistics since: {since}. An index can still be needed on a replica or for a rare report, so check before you drop it."
   copySql: Copy SQL
@@ -247,8 +251,8 @@ en_US:
   roleHint.CREATE: Creates a login and gives it access to the databases you choose.
   roleHint.PASSWORD: Programs that use the old password can no longer connect.
   roleHint.GRANT: Covers the tables that exist now and those your login creates later.
-  roleHint.REVOKE: Takes away what was given to this user in the databases you choose.
-  roleHint.DROP: Removes the user and its rights. A user that still owns something cannot be deleted.
+  roleHint.REVOKE: Takes away what was given to this user in the databases you choose. Rights that every user has, such as connecting, stay.
+  roleHint.DROP: Removes the user and its rights. Your login becomes the owner of everything it owns.
   userName: Name
   password: Password
   generatePassword: Generate
@@ -261,6 +265,8 @@ en_US:
   previewSql: Preview SQL
   applyChange: Apply
   roleChanged: "{role} was changed."
+  roleWarnings: "The change was applied, but your login may not pass on some rights, so these parts had no effect:"
+  copyPassword: Copy password
   confirmDropRole: "Type {role} to confirm."
 
   searchFor: Search for
@@ -273,15 +279,21 @@ en_US:
   exact: Match the whole value
   exactHint: Faster and finds fewer rows.
   searchNone: Nothing found.
+  nameKind.table: Table
+  nameKind.view: View
+  nameKind.column: Column
+  nameKind.function: Function
+  nameKind.index: Index
 
-  scriptTotal: "{count} databases on {connections} connections"
+  scriptTotal: "Selected in total: {count} databases on {connections} connections"
+  scriptTotal_one: "Selected in total: {count} database on another connection"
   howToRun: How to run it
   mode.DRY_RUN: Test run
   modeHint.DRY_RUN: Runs everything and undoes it. Nothing is kept.
   mode.TRANSACTION: All or nothing
   modeHint.TRANSACTION: Per database, an error undoes the whole script.
   mode.SEPARATE: One by one
-  modeHint.SEPARATE: Keeps each statement as it finishes. Needed for VACUUM or CREATE INDEX CONCURRENTLY.
+  modeHint.SEPARATE: Keeps each statement as it finishes. Needed for VACUUM or CREATE INDEX CONCURRENTLY. After an error, continuing runs the script of that database from its start again.
   stopOnError: Stop at the first database that fails
   stopOnErrorHint: The databases after it are left out and you can continue later.
   scriptLocked: A chosen connection is locked as read-only, so only a test run that reads is possible.
@@ -315,6 +327,7 @@ en_US:
 
   newSchedule: New schedule
   newScheduleHint: Runs on the WhoDB server, also when nobody is logged in.
+  editSchedule: Edit schedule
   noSchedules: Nothing is scheduled yet.
   whatToDo: What to do
   everyDatabase: Every database
@@ -330,7 +343,7 @@ en_US:
   day: Day
   timeIn: "Time ({zone})"
   confirmScheduleDelete: "Type {text} to confirm that every run deletes rows that are only in the target."
-  scheduleCredentials: The login of each connection is stored on the WhoDB server, encrypted, for as long as the schedule exists.
+  scheduleCredentials: The login of each connection is stored on the WhoDB server, encrypted, for as long as the schedule exists. After a password change, connect with the new one, then edit and save the schedule.
   saveSchedule: Save schedule
   enabledOf: "{name} is on"
   everyHours: "Every {count} hours"

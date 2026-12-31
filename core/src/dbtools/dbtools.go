@@ -53,7 +53,8 @@ type Driver interface {
 	EndSession(ctx context.Context, config *engine.PluginConfig, pid int, startedAt string, terminate bool) (bool, error)
 
 	Health(ctx context.Context, config *engine.PluginConfig) (*Health, error)
-	Maintain(ctx context.Context, config *engine.PluginConfig, action MaintenanceAction, schema, table string) error
+	// Maintain returns what the server skipped, such as tables of other owners.
+	Maintain(ctx context.Context, config *engine.PluginConfig, action MaintenanceAction, schema, table string) (warnings []string, err error)
 
 	Statements(ctx context.Context, config *engine.PluginConfig, order StatementOrder) (*StatementStats, error)
 	EnableStatements(ctx context.Context, config *engine.PluginConfig) error
@@ -65,7 +66,8 @@ type Driver interface {
 	Roles(ctx context.Context, config *engine.PluginConfig) ([]Role, error)
 	// PlanRoleChange returns the statements of a change in order.
 	PlanRoleChange(ctx context.Context, config *engine.PluginConfig, change *RoleChange) ([]RoleStatement, error)
-	ApplyRoleChange(ctx context.Context, config *engine.PluginConfig, statements []RoleStatement) error
+	// ApplyRoleChange returns the warnings of grants that had no effect.
+	ApplyRoleChange(ctx context.Context, config *engine.PluginConfig, statements []RoleStatement) (warnings []string, err error)
 
 	SearchNames(ctx context.Context, config *engine.PluginConfig, term string, limit int) ([]NameMatch, error)
 	SearchValues(ctx context.Context, config *engine.PluginConfig, term string, exact bool) (*ValueSearch, error)

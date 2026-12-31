@@ -117,7 +117,7 @@ func (p *PostgresPlugin) Dump(ctx context.Context, config *engine.PluginConfig, 
 	defer program.relay.close()
 	args := []string{"--format=custom"}
 	if options.Plain {
-		args = []string{"--format=plain", "--compress=gzip"}
+		args = []string{"--format=plain", "--compress=6"}
 	}
 	if options.SchemaOnly {
 		args = append(args, "--schema-only")

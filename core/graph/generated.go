@@ -617,6 +617,10 @@ type ComplexityRoot struct {
 		ValidUntil      func(childComplexity int) int
 	}
 
+	SourceRoleChangeResult struct {
+		Warnings func(childComplexity int) int
+	}
+
 	SourceRoleStatement struct {
 		Database func(childComplexity int) int
 		SQL      func(childComplexity int) int
@@ -628,23 +632,36 @@ type ComplexityRoot struct {
 	}
 
 	SourceSchedule struct {
-		Clock      func(childComplexity int) int
-		Databases  func(childComplexity int) int
-		Enabled    func(childComplexity int) int
-		Every      func(childComplexity int) int
-		ID         func(childComplexity int) int
-		KeepLast   func(childComplexity int) int
-		Kind       func(childComplexity int) int
-		LastError  func(childComplexity int) int
-		LastRun    func(childComplexity int) int
-		LastTaskID func(childComplexity int) int
-		Name       func(childComplexity int) int
-		NextRun    func(childComplexity int) int
-		Source     func(childComplexity int) int
-		Target     func(childComplexity int) int
-		Unit       func(childComplexity int) int
-		Weekday    func(childComplexity int) int
-		Zone       func(childComplexity int) int
+		Clock              func(childComplexity int) int
+		ConnectionID       func(childComplexity int) int
+		Data               func(childComplexity int) int
+		Databases          func(childComplexity int) int
+		Enabled            func(childComplexity int) int
+		Every              func(childComplexity int) int
+		ID                 func(childComplexity int) int
+		KeepLast           func(childComplexity int) int
+		Kind               func(childComplexity int) int
+		LastError          func(childComplexity int) int
+		LastRun            func(childComplexity int) int
+		LastStatus         func(childComplexity int) int
+		LastTaskID         func(childComplexity int) int
+		Name               func(childComplexity int) int
+		NextRun            func(childComplexity int) int
+		Source             func(childComplexity int) int
+		Structure          func(childComplexity int) int
+		Target             func(childComplexity int) int
+		TargetConnectionID func(childComplexity int) int
+		Unit               func(childComplexity int) int
+		Weekday            func(childComplexity int) int
+		Zone               func(childComplexity int) int
+	}
+
+	SourceScheduleData struct {
+		Backup   func(childComplexity int) int
+		Delete   func(childComplexity int) int
+		Insert   func(childComplexity int) int
+		Triggers func(childComplexity int) int
+		Update   func(childComplexity int) int
 	}
 
 	SourceScriptResult struct {
@@ -767,6 +784,7 @@ type ComplexityRoot struct {
 		Hash       func(childComplexity int) int
 		Items      func(childComplexity int) int
 		Mentioned  func(childComplexity int) int
+		Skipped    func(childComplexity int) int
 		Statements func(childComplexity int) int
 		Tables     func(childComplexity int) int
 	}
@@ -808,6 +826,12 @@ type ComplexityRoot struct {
 		ConnectionID func(childComplexity int) int
 		Database     func(childComplexity int) int
 		Label        func(childComplexity int) int
+	}
+
+	SourceSyncSkippedItem struct {
+		Cause  func(childComplexity int) int
+		ID     func(childComplexity int) int
+		Reason func(childComplexity int) int
 	}
 
 	SourceSyncStatement struct {
@@ -866,6 +890,7 @@ type ComplexityRoot struct {
 
 	SourceTask struct {
 		CreatedAt func(childComplexity int) int
+		Databases func(childComplexity int) int
 		Detail    func(childComplexity int) int
 		Error     func(childComplexity int) int
 		ID        func(childComplexity int) int
@@ -998,7 +1023,7 @@ type MutationResolver interface {
 	EndSourceServerSession(ctx context.Context, connectionID string, pid int, startedAt string, terminate bool) (*model.StatusResponse, error)
 	EnableSourceStatementStats(ctx context.Context, side model.SourceSyncSideInput) (*model.StatusResponse, error)
 	ResetSourceStatementStats(ctx context.Context, side model.SourceSyncSideInput) (*model.StatusResponse, error)
-	ChangeSourceRole(ctx context.Context, connectionID string, change model.SourceRoleChangeInput) (*model.StatusResponse, error)
+	ChangeSourceRole(ctx context.Context, connectionID string, change model.SourceRoleChangeInput) (*model.SourceRoleChangeResult, error)
 	StartSourceTask(ctx context.Context, task model.SourceTaskInput) (*model.SourceTask, error)
 	StopSourceTask(ctx context.Context, id string) (*model.SourceTask, error)
 	RetrySourceTask(ctx context.Context, id string) (*model.SourceTask, error)
@@ -3893,6 +3918,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.SourceRole.ValidUntil(childComplexity), true
 
+	case "SourceRoleChangeResult.Warnings":
+		if e.ComplexityRoot.SourceRoleChangeResult.Warnings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceRoleChangeResult.Warnings(childComplexity), true
+
 	case "SourceRoleStatement.Database":
 		if e.ComplexityRoot.SourceRoleStatement.Database == nil {
 			break
@@ -3925,6 +3957,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceSchedule.Clock(childComplexity), true
+	case "SourceSchedule.ConnectionId":
+		if e.ComplexityRoot.SourceSchedule.ConnectionID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSchedule.ConnectionID(childComplexity), true
+	case "SourceSchedule.Data":
+		if e.ComplexityRoot.SourceSchedule.Data == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSchedule.Data(childComplexity), true
 	case "SourceSchedule.Databases":
 		if e.ComplexityRoot.SourceSchedule.Databases == nil {
 			break
@@ -3973,6 +4017,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceSchedule.LastRun(childComplexity), true
+	case "SourceSchedule.LastStatus":
+		if e.ComplexityRoot.SourceSchedule.LastStatus == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSchedule.LastStatus(childComplexity), true
 	case "SourceSchedule.LastTaskId":
 		if e.ComplexityRoot.SourceSchedule.LastTaskID == nil {
 			break
@@ -3997,12 +4047,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceSchedule.Source(childComplexity), true
+	case "SourceSchedule.Structure":
+		if e.ComplexityRoot.SourceSchedule.Structure == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSchedule.Structure(childComplexity), true
 	case "SourceSchedule.Target":
 		if e.ComplexityRoot.SourceSchedule.Target == nil {
 			break
 		}
 
 		return e.ComplexityRoot.SourceSchedule.Target(childComplexity), true
+	case "SourceSchedule.TargetConnectionId":
+		if e.ComplexityRoot.SourceSchedule.TargetConnectionID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSchedule.TargetConnectionID(childComplexity), true
 	case "SourceSchedule.Unit":
 		if e.ComplexityRoot.SourceSchedule.Unit == nil {
 			break
@@ -4021,6 +4083,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceSchedule.Zone(childComplexity), true
+
+	case "SourceScheduleData.Backup":
+		if e.ComplexityRoot.SourceScheduleData.Backup == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceScheduleData.Backup(childComplexity), true
+	case "SourceScheduleData.Delete":
+		if e.ComplexityRoot.SourceScheduleData.Delete == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceScheduleData.Delete(childComplexity), true
+	case "SourceScheduleData.Insert":
+		if e.ComplexityRoot.SourceScheduleData.Insert == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceScheduleData.Insert(childComplexity), true
+	case "SourceScheduleData.Triggers":
+		if e.ComplexityRoot.SourceScheduleData.Triggers == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceScheduleData.Triggers(childComplexity), true
+	case "SourceScheduleData.Update":
+		if e.ComplexityRoot.SourceScheduleData.Update == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceScheduleData.Update(childComplexity), true
 
 	case "SourceScriptResult.Columns":
 		if e.ComplexityRoot.SourceScriptResult.Columns == nil {
@@ -4532,6 +4625,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceSyncPlan.Mentioned(childComplexity), true
+	case "SourceSyncPlan.Skipped":
+		if e.ComplexityRoot.SourceSyncPlan.Skipped == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSyncPlan.Skipped(childComplexity), true
 	case "SourceSyncPlan.Statements":
 		if e.ComplexityRoot.SourceSyncPlan.Statements == nil {
 			break
@@ -4676,6 +4775,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceSyncSide.Label(childComplexity), true
+
+	case "SourceSyncSkippedItem.Cause":
+		if e.ComplexityRoot.SourceSyncSkippedItem.Cause == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSyncSkippedItem.Cause(childComplexity), true
+	case "SourceSyncSkippedItem.Id":
+		if e.ComplexityRoot.SourceSyncSkippedItem.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSyncSkippedItem.ID(childComplexity), true
+	case "SourceSyncSkippedItem.Reason":
+		if e.ComplexityRoot.SourceSyncSkippedItem.Reason == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSyncSkippedItem.Reason(childComplexity), true
 
 	case "SourceSyncStatement.AfterData":
 		if e.ComplexityRoot.SourceSyncStatement.AfterData == nil {
@@ -4939,6 +5057,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceTask.CreatedAt(childComplexity), true
+	case "SourceTask.Databases":
+		if e.ComplexityRoot.SourceTask.Databases == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceTask.Databases(childComplexity), true
 	case "SourceTask.Detail":
 		if e.ComplexityRoot.SourceTask.Detail == nil {
 			break
@@ -6511,6 +6635,14 @@ func (ec *executionContext) childFields_SourceRole(ctx context.Context, field gr
 	return nil, fmt.Errorf("no field named %q was found under type SourceRole", field.Name)
 }
 
+func (ec *executionContext) childFields_SourceRoleChangeResult(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "Warnings":
+		return ec.fieldContext_SourceRoleChangeResult_Warnings(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SourceRoleChangeResult", field.Name)
+}
+
 func (ec *executionContext) childFields_SourceRoleStatement(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "Database":
@@ -6539,6 +6671,14 @@ func (ec *executionContext) childFields_SourceSchedule(ctx context.Context, fiel
 		return ec.fieldContext_SourceSchedule_Name(ctx, field)
 	case "Kind":
 		return ec.fieldContext_SourceSchedule_Kind(ctx, field)
+	case "ConnectionId":
+		return ec.fieldContext_SourceSchedule_ConnectionId(ctx, field)
+	case "TargetConnectionId":
+		return ec.fieldContext_SourceSchedule_TargetConnectionId(ctx, field)
+	case "Structure":
+		return ec.fieldContext_SourceSchedule_Structure(ctx, field)
+	case "Data":
+		return ec.fieldContext_SourceSchedule_Data(ctx, field)
 	case "Source":
 		return ec.fieldContext_SourceSchedule_Source(ctx, field)
 	case "Target":
@@ -6565,10 +6705,28 @@ func (ec *executionContext) childFields_SourceSchedule(ctx context.Context, fiel
 		return ec.fieldContext_SourceSchedule_LastRun(ctx, field)
 	case "LastTaskId":
 		return ec.fieldContext_SourceSchedule_LastTaskId(ctx, field)
+	case "LastStatus":
+		return ec.fieldContext_SourceSchedule_LastStatus(ctx, field)
 	case "LastError":
 		return ec.fieldContext_SourceSchedule_LastError(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type SourceSchedule", field.Name)
+}
+
+func (ec *executionContext) childFields_SourceScheduleData(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "Insert":
+		return ec.fieldContext_SourceScheduleData_Insert(ctx, field)
+	case "Update":
+		return ec.fieldContext_SourceScheduleData_Update(ctx, field)
+	case "Delete":
+		return ec.fieldContext_SourceScheduleData_Delete(ctx, field)
+	case "Backup":
+		return ec.fieldContext_SourceScheduleData_Backup(ctx, field)
+	case "Triggers":
+		return ec.fieldContext_SourceScheduleData_Triggers(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SourceScheduleData", field.Name)
 }
 
 func (ec *executionContext) childFields_SourceScriptResult(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -6815,6 +6973,8 @@ func (ec *executionContext) childFields_SourceSyncPlan(ctx context.Context, fiel
 		return ec.fieldContext_SourceSyncPlan_Added(ctx, field)
 	case "Mentioned":
 		return ec.fieldContext_SourceSyncPlan_Mentioned(ctx, field)
+	case "Skipped":
+		return ec.fieldContext_SourceSyncPlan_Skipped(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type SourceSyncPlan", field.Name)
 }
@@ -6895,6 +7055,18 @@ func (ec *executionContext) childFields_SourceSyncSide(ctx context.Context, fiel
 		return ec.fieldContext_SourceSyncSide_Database(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type SourceSyncSide", field.Name)
+}
+
+func (ec *executionContext) childFields_SourceSyncSkippedItem(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "Id":
+		return ec.fieldContext_SourceSyncSkippedItem_Id(ctx, field)
+	case "Cause":
+		return ec.fieldContext_SourceSyncSkippedItem_Cause(ctx, field)
+	case "Reason":
+		return ec.fieldContext_SourceSyncSkippedItem_Reason(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SourceSyncSkippedItem", field.Name)
 }
 
 func (ec *executionContext) childFields_SourceSyncStatement(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -7021,6 +7193,8 @@ func (ec *executionContext) childFields_SourceTask(ctx context.Context, field gr
 		return ec.fieldContext_SourceTask_Target(ctx, field)
 	case "Detail":
 		return ec.fieldContext_SourceTask_Detail(ctx, field)
+	case "Databases":
+		return ec.fieldContext_SourceTask_Databases(ctx, field)
 	case "Scheduled":
 		return ec.fieldContext_SourceTask_Scheduled(ctx, field)
 	case "Steps":
@@ -12247,8 +12421,8 @@ func (ec *executionContext) _Mutation_ChangeSourceRole(ctx context.Context, fiel
 			return ec.Resolvers.Mutation().ChangeSourceRole(ctx, fc.Args["connectionId"].(string), fc.Args["change"].(model.SourceRoleChangeInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.StatusResponse) graphql.Marshaler {
-			return ec.marshalNStatusResponse2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐStatusResponse(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SourceRoleChangeResult) graphql.Marshaler {
+			return ec.marshalNSourceRoleChangeResult2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceRoleChangeResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -12261,7 +12435,7 @@ func (ec *executionContext) fieldContext_Mutation_ChangeSourceRole(ctx context.C
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_StatusResponse(ctx, field)
+			return ec.childFields_SourceRoleChangeResult(ctx, field)
 		},
 	}
 	defer func() {
@@ -20017,6 +20191,29 @@ func (ec *executionContext) fieldContext_SourceRole_Current(_ context.Context, f
 	return graphql.NewScalarFieldContext("SourceRole", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _SourceRoleChangeResult_Warnings(ctx context.Context, field graphql.CollectedField, obj *model.SourceRoleChangeResult) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceRoleChangeResult_Warnings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Warnings, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceRoleChangeResult_Warnings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceRoleChangeResult", field, false, false, "String")
+}
+
 func (ec *executionContext) _SourceRoleStatement_Database(ctx context.Context, field graphql.CollectedField, obj *model.SourceRoleStatement) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -20176,6 +20373,107 @@ func (ec *executionContext) _SourceSchedule_Kind(ctx context.Context, field grap
 }
 func (ec *executionContext) fieldContext_SourceSchedule_Kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SourceSchedule", field, false, false, "SourceTaskKind")
+}
+
+func (ec *executionContext) _SourceSchedule_ConnectionId(ctx context.Context, field graphql.CollectedField, obj *model.SourceSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSchedule_ConnectionId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ConnectionID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSchedule_ConnectionId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceSchedule", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceSchedule_TargetConnectionId(ctx context.Context, field graphql.CollectedField, obj *model.SourceSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSchedule_TargetConnectionId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TargetConnectionID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSchedule_TargetConnectionId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceSchedule", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceSchedule_Structure(ctx context.Context, field graphql.CollectedField, obj *model.SourceSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSchedule_Structure(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Structure, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSchedule_Structure(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceSchedule", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _SourceSchedule_Data(ctx context.Context, field graphql.CollectedField, obj *model.SourceSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSchedule_Data(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Data, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SourceScheduleData) graphql.Marshaler {
+			return ec.marshalOSourceScheduleData2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceScheduleData(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSchedule_Data(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SourceSchedule",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SourceScheduleData(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _SourceSchedule_Source(ctx context.Context, field graphql.CollectedField, obj *model.SourceSchedule) (ret graphql.Marshaler) {
@@ -20477,6 +20775,29 @@ func (ec *executionContext) fieldContext_SourceSchedule_LastTaskId(_ context.Con
 	return graphql.NewScalarFieldContext("SourceSchedule", field, false, false, "String")
 }
 
+func (ec *executionContext) _SourceSchedule_LastStatus(ctx context.Context, field graphql.CollectedField, obj *model.SourceSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSchedule_LastStatus(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastStatus, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SourceTaskStatus) graphql.Marshaler {
+			return ec.marshalOSourceTaskStatus2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceTaskStatus(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSchedule_LastStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceSchedule", field, false, false, "SourceTaskStatus")
+}
+
 func (ec *executionContext) _SourceSchedule_LastError(ctx context.Context, field graphql.CollectedField, obj *model.SourceSchedule) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -20498,6 +20819,121 @@ func (ec *executionContext) _SourceSchedule_LastError(ctx context.Context, field
 }
 func (ec *executionContext) fieldContext_SourceSchedule_LastError(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SourceSchedule", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceScheduleData_Insert(ctx context.Context, field graphql.CollectedField, obj *model.SourceScheduleData) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceScheduleData_Insert(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Insert, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceScheduleData_Insert(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceScheduleData", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _SourceScheduleData_Update(ctx context.Context, field graphql.CollectedField, obj *model.SourceScheduleData) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceScheduleData_Update(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Update, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceScheduleData_Update(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceScheduleData", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _SourceScheduleData_Delete(ctx context.Context, field graphql.CollectedField, obj *model.SourceScheduleData) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceScheduleData_Delete(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Delete, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceScheduleData_Delete(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceScheduleData", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _SourceScheduleData_Backup(ctx context.Context, field graphql.CollectedField, obj *model.SourceScheduleData) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceScheduleData_Backup(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Backup, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceScheduleData_Backup(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceScheduleData", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _SourceScheduleData_Triggers(ctx context.Context, field graphql.CollectedField, obj *model.SourceScheduleData) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceScheduleData_Triggers(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Triggers, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.SourceSyncTriggerPolicy) graphql.Marshaler {
+			return ec.marshalNSourceSyncTriggerPolicy2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceSyncTriggerPolicy(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceScheduleData_Triggers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceScheduleData", field, false, false, "SourceSyncTriggerPolicy")
 }
 
 func (ec *executionContext) _SourceScriptResult_Command(ctx context.Context, field graphql.CollectedField, obj *model.SourceScriptResult) (ret graphql.Marshaler) {
@@ -22536,6 +22972,38 @@ func (ec *executionContext) fieldContext_SourceSyncPlan_Mentioned(_ context.Cont
 	return graphql.NewScalarFieldContext("SourceSyncPlan", field, false, false, "String")
 }
 
+func (ec *executionContext) _SourceSyncPlan_Skipped(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncPlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSyncPlan_Skipped(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Skipped, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.SourceSyncSkippedItem) graphql.Marshaler {
+			return ec.marshalNSourceSyncSkippedItem2ᚕᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceSyncSkippedItemᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSyncPlan_Skipped(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SourceSyncPlan",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SourceSyncSkippedItem(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _SourceSyncProfile_Id(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncProfile) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -23062,6 +23530,75 @@ func (ec *executionContext) _SourceSyncSide_Database(ctx context.Context, field 
 }
 func (ec *executionContext) fieldContext_SourceSyncSide_Database(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SourceSyncSide", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceSyncSkippedItem_Id(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncSkippedItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSyncSkippedItem_Id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSyncSkippedItem_Id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceSyncSkippedItem", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceSyncSkippedItem_Cause(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncSkippedItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSyncSkippedItem_Cause(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cause, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSyncSkippedItem_Cause(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceSyncSkippedItem", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceSyncSkippedItem_Reason(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncSkippedItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSyncSkippedItem_Reason(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reason, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSyncSkippedItem_Reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceSyncSkippedItem", field, false, false, "String")
 }
 
 func (ec *executionContext) _SourceSyncStatement_SQL(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncStatement) (ret graphql.Marshaler) {
@@ -24206,6 +24743,29 @@ func (ec *executionContext) _SourceTask_Detail(ctx context.Context, field graphq
 	)
 }
 func (ec *executionContext) fieldContext_SourceTask_Detail(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceTask", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceTask_Databases(ctx context.Context, field graphql.CollectedField, obj *model.SourceTask) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceTask_Databases(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Databases, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceTask_Databases(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SourceTask", field, false, false, "String")
 }
 
@@ -33206,6 +33766,39 @@ func (ec *executionContext) _SourceRole(ctx context.Context, sel ast.SelectionSe
 	return out
 }
 
+var sourceRoleChangeResultImplementors = []string{"SourceRoleChangeResult"}
+
+func (ec *executionContext) _SourceRoleChangeResult(ctx context.Context, sel ast.SelectionSet, obj *model.SourceRoleChangeResult) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, sourceRoleChangeResultImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SourceRoleChangeResult")
+		case "Warnings":
+			out.Values[i] = ec._SourceRoleChangeResult_Warnings(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var sourceRoleStatementImplementors = []string{"SourceRoleStatement"}
 
 func (ec *executionContext) _SourceRoleStatement(ctx context.Context, sel ast.SelectionSet, obj *model.SourceRoleStatement) graphql.Marshaler {
@@ -33308,6 +33901,26 @@ func (ec *executionContext) _SourceSchedule(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "ConnectionId":
+			out.Values[i] = ec._SourceSchedule_ConnectionId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "TargetConnectionId":
+			out.Values[i] = ec._SourceSchedule_TargetConnectionId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "Structure":
+			out.Values[i] = ec._SourceSchedule_Structure(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Data":
+			out.Values[i] = ec._SourceSchedule_Data(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "Source":
 			out.Values[i] = ec._SourceSchedule_Source(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -33373,8 +33986,66 @@ func (ec *executionContext) _SourceSchedule(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "LastStatus":
+			out.Values[i] = ec._SourceSchedule_LastStatus(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "LastError":
 			out.Values[i] = ec._SourceSchedule_LastError(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var sourceScheduleDataImplementors = []string{"SourceScheduleData"}
+
+func (ec *executionContext) _SourceScheduleData(ctx context.Context, sel ast.SelectionSet, obj *model.SourceScheduleData) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, sourceScheduleDataImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SourceScheduleData")
+		case "Insert":
+			out.Values[i] = ec._SourceScheduleData_Insert(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Update":
+			out.Values[i] = ec._SourceScheduleData_Update(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Delete":
+			out.Values[i] = ec._SourceScheduleData_Delete(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Backup":
+			out.Values[i] = ec._SourceScheduleData_Backup(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Triggers":
+			out.Values[i] = ec._SourceScheduleData_Triggers(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -34167,6 +34838,11 @@ func (ec *executionContext) _SourceSyncPlan(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "Skipped":
+			out.Values[i] = ec._SourceSyncPlan_Skipped(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -34437,6 +35113,49 @@ func (ec *executionContext) _SourceSyncSide(ctx context.Context, sel ast.Selecti
 			}
 		case "Database":
 			out.Values[i] = ec._SourceSyncSide_Database(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var sourceSyncSkippedItemImplementors = []string{"SourceSyncSkippedItem"}
+
+func (ec *executionContext) _SourceSyncSkippedItem(ctx context.Context, sel ast.SelectionSet, obj *model.SourceSyncSkippedItem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, sourceSyncSkippedItemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SourceSyncSkippedItem")
+		case "Id":
+			out.Values[i] = ec._SourceSyncSkippedItem_Id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Cause":
+			out.Values[i] = ec._SourceSyncSkippedItem_Cause(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Reason":
+			out.Values[i] = ec._SourceSyncSkippedItem_Reason(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -34822,6 +35541,11 @@ func (ec *executionContext) _SourceTask(ctx context.Context, sel ast.SelectionSe
 			}
 		case "Detail":
 			out.Values[i] = ec._SourceTask_Detail(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Databases":
+			out.Values[i] = ec._SourceTask_Databases(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -37228,6 +37952,14 @@ func (ec *executionContext) unmarshalNSourceRoleChangeInput2githubᚗcomᚋclide
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNSourceRoleChangeResult2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceRoleChangeResult(ctx context.Context, sel ast.SelectionSet, v *model.SourceRoleChangeResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "SourceRoleChangeResult!")
+		return graphql.Null
+	}
+	return ec._SourceRoleChangeResult(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNSourceRoleStatement2ᚕᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceRoleStatementᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SourceRoleStatement) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -37716,6 +38448,30 @@ func (ec *executionContext) unmarshalNSourceSyncSideInput2githubᚗcomᚋclidey�
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNSourceSyncSkippedItem2ᚕᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceSyncSkippedItemᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SourceSyncSkippedItem) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNSourceSyncSkippedItem2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceSyncSkippedItem(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNSourceSyncSkippedItem2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceSyncSkippedItem(ctx context.Context, sel ast.SelectionSet, v *model.SourceSyncSkippedItem) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "SourceSyncSkippedItem!")
+		return graphql.Null
+	}
+	return ec._SourceSyncSkippedItem(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNSourceSyncStage2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceSyncStage(ctx context.Context, v any) (model.SourceSyncStage, error) {
 	var res model.SourceSyncStage
 	err := res.UnmarshalGQL(v)
@@ -37811,6 +38567,16 @@ func (ec *executionContext) marshalNSourceSyncTableProgress2ᚖgithubᚗcomᚋcl
 		return graphql.Null
 	}
 	return ec._SourceSyncTableProgress(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNSourceSyncTriggerPolicy2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceSyncTriggerPolicy(ctx context.Context, v any) (model.SourceSyncTriggerPolicy, error) {
+	var res model.SourceSyncTriggerPolicy
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNSourceSyncTriggerPolicy2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceSyncTriggerPolicy(ctx context.Context, sel ast.SelectionSet, v model.SourceSyncTriggerPolicy) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) marshalNSourceTableHealth2ᚕᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceTableHealthᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SourceTableHealth) graphql.Marshaler {
@@ -38819,6 +39585,13 @@ func (ec *executionContext) marshalOSourceProgress2ᚖgithubᚗcomᚋclideyᚋwh
 	return ec._SourceProgress(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalOSourceScheduleData2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceScheduleData(ctx context.Context, sel ast.SelectionSet, v *model.SourceScheduleData) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._SourceScheduleData(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalOSourceScriptMode2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceScriptMode(ctx context.Context, v any) (*model.SourceScriptMode, error) {
 	if v == nil {
 		return nil, nil
@@ -38973,6 +39746,22 @@ func (ec *executionContext) marshalOSourceTaskKind2ᚕgithubᚗcomᚋclideyᚋwh
 	}
 
 	return ret
+}
+
+func (ec *executionContext) unmarshalOSourceTaskStatus2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceTaskStatus(ctx context.Context, v any) (*model.SourceTaskStatus, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.SourceTaskStatus)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOSourceTaskStatus2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceTaskStatus(ctx context.Context, sel ast.SelectionSet, v *model.SourceTaskStatus) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) marshalOSourceValueSearch2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceValueSearch(ctx context.Context, sel ast.SelectionSet, v *model.SourceValueSearch) graphql.Marshaler {

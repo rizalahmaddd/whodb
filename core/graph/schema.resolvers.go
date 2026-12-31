@@ -196,7 +196,7 @@ func (r *mutationResolver) ResetSourceStatementStats(ctx context.Context, side m
 }
 
 // ChangeSourceRole is the resolver for the ChangeSourceRole field.
-func (r *mutationResolver) ChangeSourceRole(ctx context.Context, connectionID string, change model.SourceRoleChangeInput) (*model.StatusResponse, error) {
+func (r *mutationResolver) ChangeSourceRole(ctx context.Context, connectionID string, change model.SourceRoleChangeInput) (*model.SourceRoleChangeResult, error) {
 	return changeSourceRole(ctx, connectionID, &change)
 }
 
