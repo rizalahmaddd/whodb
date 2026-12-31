@@ -344,10 +344,11 @@ test.describe('Keyboard Shortcuts', () => {
                 await page.keyboard.press('ArrowDown');
 
                 // Press Cmd+E (Mac) or Ctrl+E (Win/Linux)
-                await whodb.typeCmdShortcut('e');
-
-                // Edit dialog should open
-                await expect(page.locator('[data-testid="edit-row-dialog"]')).toBeVisible();
+                // The rows can show up before the page knows that they are editable
+                await expect(async () => {
+                    await whodb.typeCmdShortcut('e');
+                    await expect(page.locator('[data-testid="edit-row-dialog"]')).toBeVisible({ timeout: 1000 });
+                }).toPass();
 
                 // Close it
                 await page.keyboard.press('Escape');
