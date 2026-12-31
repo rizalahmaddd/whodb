@@ -231,8 +231,17 @@ func dumpSchema(t *testing.T, side *syncSide) string {
 func assertSameSchema(t *testing.T, source, target *syncSide) {
 	t.Helper()
 	if from, to := dumpSchema(t, source), dumpSchema(t, target); from != to {
-		after := strings.Split(to, ";\n")
-		for _, statement := range strings.Split(from, ";\n") {
+		statements := func(dump string) []string {
+			split := strings.Split(dump, ";\n")
+			for i, statement := range split {
+				if strings.Contains(statement, "VIEW ") {
+					split[i] = comparableView(statement)
+				}
+			}
+			return split
+		}
+		after := statements(to)
+		for _, statement := range statements(from) {
 			if i := slices.Index(after, statement); i >= 0 {
 				after = slices.Delete(after, i, i+1)
 			} else {

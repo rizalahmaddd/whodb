@@ -271,13 +271,22 @@ type Object struct {
 	Table string
 	// TableName is the plain name of that table, in the object's own schema.
 	TableName string
-	// Definition is what two databases are compared by.
+	// Definition is what two databases are compared by, unless Comparable is set.
 	Definition string
+	// Comparable is the definition without what depends on the server's version.
+	Comparable string
 	DependsOn  []string
 	// Manual explains with a code why the object can only be reported.
 	Manual string
 	// Detail carries driver-specific data for planning.
 	Detail any
+}
+
+func (o *Object) comparable() string {
+	if o.Comparable != "" {
+		return o.Comparable
+	}
+	return o.Definition
 }
 
 // Structure is a snapshot of all structural objects of a database.
@@ -371,7 +380,7 @@ func Diff(source, target *Structure) []Difference {
 				continue
 			}
 			differences = append(differences, difference(object, ChangeCreate, object.Definition, "", object.Manual))
-		case object.Definition != other.Definition:
+		case object.comparable() != other.comparable():
 			manual := object.Manual
 			if manual == "" {
 				manual = other.Manual

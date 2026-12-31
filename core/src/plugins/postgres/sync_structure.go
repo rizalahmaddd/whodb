@@ -17,6 +17,7 @@ package postgres
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -233,6 +234,44 @@ func (r *structureReader) types(ctx context.Context) error {
 	})
 }
 
+const viewIdentifier = `(?:[a-z_][a-z0-9_$]*|"(?:[^"]|"")+")`
+
+var (
+	viewToken    = regexp.MustCompile(`'(?:[^']|'')*'|` + viewIdentifier + `\.?`)
+	viewRelation = regexp.MustCompile(`(?s)^.?\s*FROM (?:ONLY )?(?:` + viewIdentifier + `\.)?(` + viewIdentifier + `)(?: (` + viewIdentifier + `))?(?:\s+(?:WHERE|GROUP BY|HAVING|LIMIT|WITH)\s.*)?\s*$`)
+	viewComplex  = regexp.MustCompile(`\b(?:JOIN|UNION|INTERSECT|EXCEPT|ORDER BY|WINDOW)\b`)
+)
+
+// comparableView drops the table name in front of columns when a view reads
+// one table only: servers before version 16 always write it, later ones do not.
+// Anything less simple stays as it is, so that no difference gets lost.
+func comparableView(definition string) string {
+	blank := viewToken.ReplaceAllStringFunc(definition, func(token string) string {
+		if token[0] == '\'' {
+			return "''"
+		}
+		return token
+	})
+	from := strings.LastIndex(blank, " FROM ")
+	if from < 0 || strings.Count(blank, "SELECT") != 1 || strings.Count(blank, " FROM ") != 1 || viewComplex.MatchString(blank) {
+		return definition
+	}
+	relation := viewRelation.FindStringSubmatch(blank[from-1:])
+	if relation == nil {
+		return definition
+	}
+	qualifier := relation[1]
+	if relation[2] != "" {
+		qualifier = relation[2]
+	}
+	return viewToken.ReplaceAllStringFunc(definition, func(token string) string {
+		if token == qualifier+"." {
+			return ""
+		}
+		return token
+	})
+}
+
 func (r *structureReader) relations(ctx context.Context) error {
 	type row struct {
 		OID, TypeOID, ArrayOID uint32
@@ -272,8 +311,10 @@ func (r *structureReader) relations(ctx context.Context) error {
 		switch c.Kind {
 		case "v":
 			object.Kind, object.Definition = kindView, options+" AS\n"+strings.TrimSuffix(c.Definition, ";")
+			object.Comparable = comparableView(object.Definition)
 		case "m":
 			object.Kind, object.Definition = kindMatview, options+" AS\n"+strings.TrimSuffix(c.Definition, ";")
+			object.Comparable = comparableView(object.Definition)
 		default:
 			detail.create, detail.options = "TABLE", options
 			if c.Persistence == "u" {
