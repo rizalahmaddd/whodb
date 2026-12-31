@@ -205,6 +205,39 @@ test.describe('Server tools', () => {
         await expect(id(page, 'task')).toBeVisible();
     });
 
+    test('follows a sync while it runs', async ({ page }) => {
+        const big = 'CREATE TABLE big (id int PRIMARY KEY, v text)';
+        await runSql(page, SHOP, `${big}; INSERT INTO big SELECT i, repeat(md5(i::text), 4) FROM generate_series(1, 600000) i; ANALYZE big`);
+        await addSecondServer(page);
+        await runSql(page, database, `${dropAll([SHOP])}; CREATE DATABASE ${SHOP}`);
+        await runSql(page, SHOP, big);
+        await open(page, '/sync');
+        await pick(page, 'sync-source-connection', FIRST_PORT);
+        await pick(page, 'sync-target-connection', SECOND_PORT);
+        await id(page, 'sync-scope-all').click();
+        await id(page, 'sync-all-select').click();
+        await page.locator(`[data-testid="sync-all-pair"][data-database="${SHOP}"]`).getByRole('checkbox').click();
+        await id(page, 'sync-all-write').click();
+
+        const progress = id(page, 'task-progress');
+        await expect(progress).toContainText(SHOP);
+        await expect(progress).toContainText(/Writing to public\.big.*[\d,]+ of 600,000 rows/);
+        await id(page, 'task-sync-details').click();
+        await expect(id(page, 'sync-job').locator('[data-testid="work-progress"]')).toContainText(/public\.big.*[\d,]+ rows/);
+        await expect(page.locator('[data-testid="sync-job-table"][data-table="public.big"]')).toHaveAttribute('aria-current', 'true');
+        await id(page, 'sync-back').click();
+
+        await expect(progress).toContainText(SHOP);
+        await page.route('**/api/query', route => route.abort());
+        await expect(id(page, 'work-reconnecting')).toBeVisible();
+        await expect(progress).toContainText(SHOP);
+        await page.unroute('**/api/query');
+        await expect(id(page, 'work-reconnecting')).toHaveCount(0);
+        await finished(page);
+        await expect(progress).toHaveCount(0);
+        await expect(id(page, 'task-counts')).toContainText('602020 added');
+    });
+
     test('shows activity and health, and explains a query', async ({ page }) => {
         await open(page, '/tools/activity');
         await expect(id(page, 'activity-figures')).toContainText('Connections');

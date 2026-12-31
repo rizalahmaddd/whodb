@@ -84,8 +84,9 @@ export function useConnectionDatabases(profile: LocalLoginProfile | undefined): 
 const pollInterval = 1000;
 
 /** Loads a job and follows it while it runs. */
-export function useSyncJob(id: string): { job: SyncJob | undefined; error: string; refetch: () => void } {
-    const { data, error, refetch, startPolling, stopPolling } = useQuery(SourceSyncJobDocument, { variables: { id }, fetchPolicy: 'network-only' });
+export function useSyncJob(id: string): { job: SyncJob | undefined; error: string; offline: boolean; refetch: () => void } {
+    const { data: latest, previousData, error, refetch, startPolling, stopPolling } = useQuery(SourceSyncJobDocument, { variables: { id }, fetchPolicy: 'network-only' });
+    const data = latest ?? previousData;
     const job = data?.SourceSyncJob;
     const running = job?.Status === SourceSyncStatus.Running;
     useEffect(() => {
@@ -93,7 +94,7 @@ export function useSyncJob(id: string): { job: SyncJob | undefined; error: strin
         startPolling(pollInterval);
         return stopPolling;
     }, [running, startPolling, stopPolling]);
-    return { job, error: job ? '' : (error?.message ?? ''), refetch: () => { void refetch(); } };
+    return { job, error: job ? '' : (error?.message ?? ''), offline: running && error !== undefined, refetch: () => { void refetch(); } };
 }
 
 /** Saves text as a file from the browser. */

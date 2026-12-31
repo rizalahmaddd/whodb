@@ -15,7 +15,7 @@
  */
 
 import { useMutation } from '@apollo/client/react';
-import { Alert, AlertDescription, Badge, Button, Checkbox, IconArrowLeft, IconArrowRight, Input, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@clidey/ux';
+import { Alert, AlertDescription, Badge, Button, Checkbox, cn, IconArrowLeft, IconArrowRight, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@clidey/ux';
 import { DeleteSourceSyncDocument, ResumeSourceSyncDocument, SourceSyncStatus, SourceSyncTriggerPolicy, StopSourceSyncDocument, WriteSourceSyncDocument } from '@graphql';
 import type { FC, ReactNode } from 'react';
 import { useState } from 'react';
@@ -25,6 +25,7 @@ import { ph } from '@/utils/privacy';
 import { RowsDialog } from './rows-dialog';
 import type { SyncJob } from './sync-api';
 import { errorMessage, useSyncJob } from './sync-api';
+import { Reconnecting, Working, WorkProgress } from './work-progress';
 
 type JobTable = SyncJob['Tables'][number];
 
@@ -134,7 +135,7 @@ export type JobViewProps = { id: string; isLocked: (connectionId: string) => boo
 /** Follows one job and writes its differences. */
 export const JobView: FC<JobViewProps> = ({ id, isLocked, onClose }) => {
     const { t } = useTranslation('pages/sync');
-    const { job, error, refetch } = useSyncJob(id);
+    const { job, error, offline, refetch } = useSyncJob(id);
     const [stop, stopping] = useMutation(StopSourceSyncDocument, { variables: { id } });
     const [resume, resuming] = useMutation(ResumeSourceSyncDocument, { variables: { id } });
     const [remove] = useMutation(DeleteSourceSyncDocument, { variables: { id } });
@@ -185,15 +186,15 @@ export const JobView: FC<JobViewProps> = ({ id, isLocked, onClose }) => {
                     {!running && <Button variant="outline" size="sm" onClick={() => { void act(remove, onClose); }}>{t('deleteJob')}</Button>}
                 </div>
             </div>
+            {offline && <Reconnecting />}
             {running && (
-                <div className="flex flex-col gap-2" role="status">
-                    <p className="text-sm text-muted-foreground">{t(`stage.${job.Stage}`)}</p>
-                    <Progress indeterminate />
+                <div className="sticky top-0 z-10 rounded-md border border-border bg-background p-4">
+                    <WorkProgress progress={job.Progress} seconds={job.Seconds} />
                 </div>
             )}
             {job.Error && <Alert variant="destructive" data-testid="sync-error"><AlertDescription>{job.Error}</AlertDescription></Alert>}
             {actionError && <Alert variant="destructive"><AlertDescription>{actionError}</AlertDescription></Alert>}
-            {job.Statements > 0 && <p className="text-sm" data-testid="sync-statements">{t('statementProgress', { done: job.StatementsDone, count: job.Statements })}</p>}
+            {!running && job.Statements > 0 && <p className="text-sm" data-testid="sync-statements">{t('statementProgress', { done: job.StatementsDone, count: job.Statements })}</p>}
             {ready && different.length === 0 && <Alert variant="success" data-testid="sync-data-same"><AlertDescription>{t('dataSame')}</AlertDescription></Alert>}
             {job.Tables.length > 0 && (
                 <div className="overflow-x-auto rounded-md border border-border" data-testid="sync-job-tables">
@@ -212,7 +213,7 @@ export const JobView: FC<JobViewProps> = ({ id, isLocked, onClose }) => {
                         </thead>
                         <tbody>
                             {job.Tables.map(table => (
-                                <tr key={table.Ordinal} className="border-b border-border align-top last:border-b-0" data-testid="sync-job-table" data-table={table.Id}>
+                                <tr key={table.Ordinal} className={cn('border-b border-border align-top last:border-b-0', job.Progress?.Table === table.Id && 'bg-primary/10')} data-testid="sync-job-table" data-table={table.Id} aria-current={job.Progress?.Table === table.Id || undefined}>
                                     {ready && (
                                         <td className="px-3 py-2">
                                             <Checkbox
@@ -232,6 +233,7 @@ export const JobView: FC<JobViewProps> = ({ id, isLocked, onClose }) => {
                                     )}
                                     <td className="px-3 py-2">
                                         <div className="flex flex-wrap items-center gap-2">
+                                            {job.Progress?.Table === table.Id && <Working />}
                                             <span className="break-all">{table.Id}</span>
                                             {table.Blocked && <Badge variant="outline">{t('notCompared')}</Badge>}
                                         </div>

@@ -84,8 +84,9 @@ export function useDatabases(connectionId: string): { databases: ServerDatabase[
 const pollInterval = 1000;
 
 /** Loads a task and follows it while it runs. */
-export function useToolTask(id: string): { task: ToolTask | undefined; error: string; refetch: () => void } {
-    const { data, error, refetch, startPolling, stopPolling } = useQuery(SourceTaskDocument, { variables: { id }, fetchPolicy: 'network-only' });
+export function useToolTask(id: string): { task: ToolTask | undefined; error: string; offline: boolean; refetch: () => void } {
+    const { data: latest, previousData, error, refetch, startPolling, stopPolling } = useQuery(SourceTaskDocument, { variables: { id }, fetchPolicy: 'network-only' });
+    const data = latest ?? previousData;
     const task = data?.SourceTask;
     const running = task?.Status === SourceTaskStatus.Running;
     useEffect(() => {
@@ -93,7 +94,7 @@ export function useToolTask(id: string): { task: ToolTask | undefined; error: st
         startPolling(pollInterval);
         return stopPolling;
     }, [running, startPolling, stopPolling]);
-    return { task, error: task ? '' : (error?.message ?? ''), refetch: () => { void refetch(); } };
+    return { task, error: task ? '' : (error?.message ?? ''), offline: running && error !== undefined, refetch: () => { void refetch(); } };
 }
 
 /** Starts a task and returns its ID. */

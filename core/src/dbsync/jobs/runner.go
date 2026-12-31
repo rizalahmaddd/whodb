@@ -46,6 +46,7 @@ type runner struct {
 	source  Side
 	target  Side
 	salt    string
+	live    *live
 
 	from, to dbsync.Endpoint
 	tables   []*tableState
@@ -108,6 +109,7 @@ func (r *runner) work(ctx context.Context) (Status, error) {
 
 func (r *runner) enter(stage Stage) error {
 	r.stage = stage
+	r.live.leave()
 	return r.store.updateJob(r.id, map[string]any{"stage": stage})
 }
 
@@ -301,6 +303,7 @@ func (r *runner) compare(ctx context.Context) error {
 			continue
 		}
 		table.row.Error = nil
+		r.live.enter(table)
 		err := r.compareTable(ctx, table)
 		if err != nil {
 			if connectionErr := r.alive(ctx); connectionErr != nil {

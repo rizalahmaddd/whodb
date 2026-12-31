@@ -539,12 +539,22 @@ func syncSideToModel(side jobs.SideInfo, held connectionsByLogin) *model.SourceS
 	return mapped
 }
 
+func progressToModel(p *jobs.Progress, copied int64) *model.SourceProgress {
+	return &model.SourceProgress{
+		Stage: model.SourceProgressStage(p.Stage), Table: p.Table, Tables: p.Tables, TablesDone: p.TablesDone, Rows: float64(p.Rows), RowsTotal: float64(p.RowsTotal),
+		Statements: p.Statements, StatementsDone: p.StatementsDone, Share: p.Share, Bytes: float64(copied),
+	}
+}
+
 func syncJobToModel(job *jobs.Job, held connectionsByLogin) *model.SourceSyncJob {
 	mapped := &model.SourceSyncJob{
 		ID: job.ID, Status: model.SourceSyncStatus(job.Status), Stage: model.SourceSyncStage(job.Stage), Error: job.Error,
 		Source: syncSideToModel(job.Source, held), Target: syncSideToModel(job.Target, held), Statements: job.Statements, StatementsDone: job.StatementsDone,
 		HasData: len(job.Request.Tables) > 0 || job.Request.Subset != nil, Writing: job.Options != nil || len(job.Request.Items) > 0,
 		CreatedAt: job.CreatedAt.UTC().Format(time.RFC3339), UpdatedAt: job.UpdatedAt.UTC().Format(time.RFC3339), Tables: []*model.SourceSyncTableProgress{},
+	}
+	if job.Progress != nil {
+		mapped.Progress, mapped.Seconds = progressToModel(job.Progress, 0), job.Progress.Elapsed.Seconds()
 	}
 	for i := range job.Tables {
 		table := &job.Tables[i]

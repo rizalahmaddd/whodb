@@ -19,15 +19,16 @@ import { useMutation } from '@apollo/client/react';
 import { Alert, AlertDescription, Badge, Button, cn, IconArrowLeft, IconDownload, Progress } from '@clidey/ux';
 import { DeleteSourceTaskDocument, RetrySourceTaskDocument, SourceTaskKind, SourceTaskStatus, SourceTaskStepState, StopSourceTaskDocument } from '@graphql';
 import type { FC } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loading } from '@/components/loading';
 import { useTranslation } from '@/hooks/use-translation';
 import { errorMessage, formatBytes } from '@/pages/sync/sync-api';
+import { Reconnecting, Working, WorkProgress } from '@/pages/sync/work-progress';
 import { ph } from '@/utils/privacy';
 import { ErrorNote } from './parts';
 import type { ToolTask } from './tools-api';
-import { backupUrl, fromTask, useToolTask } from './tools-api';
+import { backupUrl, formatDuration, fromTask, useToolTask } from './tools-api';
 
 type Step = ToolTask['Steps'][number];
 type BadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline';
@@ -93,7 +94,7 @@ const SearchResults: FC<{ search: NonNullable<Step['Search']> }> = ({ search }) 
     );
 };
 
-const StepOutcome: FC<{ step: Step; kind: SourceTaskKind }> = ({ step, kind }) => {
+const StepOutcome: FC<{ step: Step; kind: SourceTaskKind; follow: boolean }> = ({ step, kind, follow }) => {
     const { t } = useTranslation('pages/tools');
     const counts = step.Counts;
     const parts = counts ? [
@@ -107,6 +108,7 @@ const StepOutcome: FC<{ step: Step; kind: SourceTaskKind }> = ({ step, kind }) =
     ].filter(Boolean) : [];
     return (
         <div className="flex min-w-0 flex-col gap-2 text-sm">
+            {follow && step.State === SourceTaskStepState.Running && <WorkProgress progress={step.Progress} seconds={step.Seconds} bar={false} />}
             {step.Code && <p>{t(`code.${step.Code}`)}</p>}
             {parts.length > 0 && <p className="text-muted-foreground" data-testid="task-counts">{parts.join(', ')}</p>}
             {step.Error && <p className="whitespace-pre-wrap break-words text-destructive">{step.Error}</p>}
@@ -133,11 +135,12 @@ const finished = new Set([SourceTaskStepState.Done, SourceTaskStepState.Warning,
 /** Follows one task and shows what it did in each database. */
 export const TaskView: FC<{ id: string; onClose: () => void }> = ({ id, onClose }) => {
     const { t } = useTranslation('pages/tools');
-    const { task, error, refetch } = useToolTask(id);
+    const { task, error, offline, refetch } = useToolTask(id);
     const [stop, stopping] = useMutation(StopSourceTaskDocument, { variables: { id } });
     const [retry, retrying] = useMutation(RetrySourceTaskDocument, { variables: { id } });
     const [remove] = useMutation(DeleteSourceTaskDocument, { variables: { id } });
     const [actionError, setActionError] = useState('');
+    const currentRow = useRef<HTMLLIElement>(null);
 
     const act = async (action: () => Promise<unknown>, after: () => void = refetch) => {
         setActionError('');
@@ -155,6 +158,7 @@ export const TaskView: FC<{ id: string; onClose: () => void }> = ({ id, onClose 
 
     const running = task.Status === SourceTaskStatus.Running;
     const done = task.Steps.filter(step => finished.has(step.State)).length;
+    const current = task.Steps.find(step => step.State === SourceTaskStepState.Running);
     const failed = task.Steps.filter(step => step.State === SourceTaskStepState.Failed).length;
     return (
         <div className="flex flex-col gap-4" data-testid="task">
@@ -171,10 +175,23 @@ export const TaskView: FC<{ id: string; onClose: () => void }> = ({ id, onClose 
                 </div>
             </div>
             {task.Detail && <pre className={`max-h-40 overflow-auto rounded-md border border-border p-3 font-mono text-xs ${ph.mask}`}>{task.Detail}</pre>}
+            {offline && <Reconnecting />}
             {running && (
-                <div className="flex flex-col gap-2" role="status">
-                    <p className="text-sm text-muted-foreground">{t('progress', { done, count: task.Steps.length })}</p>
-                    {task.Steps.length > 1 ? <Progress value={100 * done / task.Steps.length} /> : <Progress indeterminate />}
+                <div className="sticky top-0 z-10 flex flex-col gap-3 rounded-md border border-border bg-background p-4" data-testid="task-progress">
+                    {task.Steps.length > 1 && (
+                        <>
+                            <p className="text-sm" role="status">{t('progress', { done, count: task.Steps.length })}</p>
+                            <Progress value={100 * (done + (current?.Progress?.Share ?? 0)) / task.Steps.length} />
+                        </>
+                    )}
+                    {current && (
+                        <div className="flex min-w-0 flex-col gap-2">
+                            <button type="button" className="inline-flex max-w-full cursor-pointer items-center gap-2 self-start text-left text-sm font-medium underline-offset-4 hover:underline" title={t('showInList')} onClick={() => { currentRow.current?.scrollIntoView({ block: 'center' }); }} data-testid="task-current">
+                                <Working /><span className={`break-all ${ph.mask}`}>{current.Database}</span>
+                            </button>
+                            <WorkProgress progress={current.Progress} seconds={current.Seconds} />
+                        </div>
+                    )}
                 </div>
             )}
             <ErrorNote message={task.Error} />
@@ -182,13 +199,16 @@ export const TaskView: FC<{ id: string; onClose: () => void }> = ({ id, onClose 
             {!running && failed > 0 && task.Steps.length > 1 && <Alert variant="destructive"><AlertDescription>{t('failedCount', { failed, count: task.Steps.length })}</AlertDescription></Alert>}
             <ul className="rounded-md border border-border" data-testid="task-steps">
                 {task.Steps.map((step, index) => (
-                    <li key={index} className="grid gap-2 border-b border-border px-3 py-3 last:border-b-0 md:grid-cols-[minmax(0,18rem)_7rem_minmax(0,1fr)]" data-testid="task-step" data-database={step.Database} data-state={step.State}>
+                    <li key={index} ref={step === current ? currentRow : undefined} aria-current={step === current || undefined} className={cn('grid gap-2 border-b border-border px-3 py-3 last:border-b-0 md:grid-cols-[minmax(0,18rem)_7rem_minmax(0,1fr)]', step === current && 'bg-primary/10')} data-testid="task-step" data-database={step.Database} data-state={step.State}>
                         <span className={`break-all text-sm font-medium ${ph.mask}`}>
                             {step.Database}{step.Target && step.Target !== step.Database && ` → ${step.Target}`}
                             {task.Kind === SourceTaskKind.Script && <span className="block text-xs font-normal text-muted-foreground">{step.Label}</span>}
                         </span>
-                        <span><Badge variant={stateVariants[step.State]}>{t(`state.${step.State}`)}</Badge></span>
-                        <StepOutcome step={step} kind={task.Kind} />
+                        <span className="flex flex-col items-start gap-1">
+                            <Badge variant={stateVariants[step.State]}>{t(`state.${step.State}`)}</Badge>
+                            {finished.has(step.State) && step.Seconds > 0 && <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(step.Seconds)}</span>}
+                        </span>
+                        <StepOutcome step={step} kind={task.Kind} follow={task.Steps.length > 1} />
                     </li>
                 ))}
             </ul>

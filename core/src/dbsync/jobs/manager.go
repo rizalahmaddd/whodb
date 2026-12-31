@@ -171,14 +171,17 @@ type Job struct {
 	Statements     int
 	StatementsDone int
 	Tables         []Table
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// Progress is nil unless the job is running.
+	Progress  *Progress
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type activeJob struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	target string
+	live   *live
 }
 
 // Manager owns the job store and the jobs running in this process.
@@ -399,9 +402,9 @@ func (m *Manager) launch(id string, source, target Side, options *Options) error
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background()) // a job outlives the request that starts it
-	active := &activeJob{cancel: cancel, done: make(chan struct{}), target: target.ConnectionID}
+	active := &activeJob{cancel: cancel, done: make(chan struct{}), target: target.ConnectionID, live: &live{started: time.Now(), first: stage}}
 	m.active[id] = active
-	r := &runner{store: m.store, id: id, stage: stage, payload: payload, source: source, target: target, salt: m.maskSalt(target)}
+	r := &runner{store: m.store, id: id, stage: stage, payload: payload, source: source, target: target, salt: m.maskSalt(target), live: active.live}
 	go func() {
 		defer close(active.done)
 		defer cancel()
@@ -484,6 +487,9 @@ func (m *Manager) Job(id string) (*Job, error) {
 		return nil, err
 	}
 	job := m.snapshot(row, payload)
+	m.mu.Lock()
+	active := m.active[id]
+	m.mu.Unlock()
 	tables, err := m.store.tables(id)
 	if err != nil {
 		return nil, err
@@ -495,6 +501,9 @@ func (m *Manager) Job(id string) (*Job, error) {
 			Triggers: table.plan.Triggers, Backup: table.plan.Backup, Notes: table.plan.Notes, Counts: table.row.Counts,
 			CanInsert: table.plan.CanInsert, CanUpdate: table.plan.CanUpdate, CanDelete: table.plan.CanDelete, IsOwner: table.plan.IsOwner,
 		})
+	}
+	if active != nil && row.Status == StatusRunning {
+		job.Progress = active.live.progress(row.Stage, payload, tables)
 	}
 	return job, nil
 }

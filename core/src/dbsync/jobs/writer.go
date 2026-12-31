@@ -172,6 +172,7 @@ func (r *runner) pass(ctx context.Context, tables []*tableState, condition strin
 				if len(rows) == 0 || table.row.Error != nil {
 					break
 				}
+				r.live.enter(table)
 				for i := range rows {
 					afterID = rows[i].ID
 					work := &chunk{}

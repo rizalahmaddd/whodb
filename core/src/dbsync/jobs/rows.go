@@ -103,6 +103,7 @@ func (r *runner) prepareSubset(ctx context.Context, sourceTables []dbsync.TableI
 		return err
 	}
 	for i, table := range r.tables {
+		r.live.enter(table)
 		keys := slices.SortedFunc(hashKeys(s.keys[ids[i]]), slices.Compare)
 		if table.plan.Blocked != "" {
 			table.row.State = stateSkipped

@@ -80,6 +80,8 @@ type tablePlan struct {
 	Links     []dbsync.ForeignKey `json:"links,omitempty"`
 	Cursor    dbsync.Key          `json:"cursor,omitempty"`
 	Backup    string              `json:"backup,omitempty"`
+	// Estimated is about how many rows the source has, or 0 when unknown.
+	Estimated int64 `json:"estimated,omitempty"`
 }
 
 func (p *tablePlan) note(code string, items ...string) {
@@ -135,6 +137,9 @@ func planTable(request *TableRequest, sourceTables, targetTables catalog, sameOr
 	plan.Triggers, plan.Links = target.ActiveTriggers, target.ForeignKeys
 	plan.CanInsert, plan.CanUpdate, plan.CanDelete, plan.IsOwner = target.CanInsert, target.CanUpdate, target.CanDelete, target.IsOwner
 
+	if request.Where == "" {
+		plan.Estimated = max(source.EstimatedRows, 0)
+	}
 	key := commonKey(source, target)
 	if !planColumns(plan, request, source, target, key) {
 		return plan

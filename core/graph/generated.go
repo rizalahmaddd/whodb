@@ -572,6 +572,19 @@ type ComplexityRoot struct {
 		Values               func(childComplexity int) int
 	}
 
+	SourceProgress struct {
+		Bytes          func(childComplexity int) int
+		Rows           func(childComplexity int) int
+		RowsTotal      func(childComplexity int) int
+		Share          func(childComplexity int) int
+		Stage          func(childComplexity int) int
+		Statements     func(childComplexity int) int
+		StatementsDone func(childComplexity int) int
+		Table          func(childComplexity int) int
+		Tables         func(childComplexity int) int
+		TablesDone     func(childComplexity int) int
+	}
+
 	SourceQuerySuggestion struct {
 		Category    func(childComplexity int) int
 		Description func(childComplexity int) int
@@ -731,6 +744,8 @@ type ComplexityRoot struct {
 		Error          func(childComplexity int) int
 		HasData        func(childComplexity int) int
 		ID             func(childComplexity int) int
+		Progress       func(childComplexity int) int
+		Seconds        func(childComplexity int) int
 		Source         func(childComplexity int) int
 		Stage          func(childComplexity int) int
 		Statements     func(childComplexity int) int
@@ -883,8 +898,10 @@ type ComplexityRoot struct {
 		Error     func(childComplexity int) int
 		Label     func(childComplexity int) int
 		Notes     func(childComplexity int) int
+		Progress  func(childComplexity int) int
 		Results   func(childComplexity int) int
 		Search    func(childComplexity int) int
+		Seconds   func(childComplexity int) int
 		State     func(childComplexity int) int
 		SyncJobID func(childComplexity int) int
 		Target    func(childComplexity int) int
@@ -3674,6 +3691,67 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.SourceProfile.Values(childComplexity), true
 
+	case "SourceProgress.Bytes":
+		if e.ComplexityRoot.SourceProgress.Bytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.Bytes(childComplexity), true
+	case "SourceProgress.Rows":
+		if e.ComplexityRoot.SourceProgress.Rows == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.Rows(childComplexity), true
+	case "SourceProgress.RowsTotal":
+		if e.ComplexityRoot.SourceProgress.RowsTotal == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.RowsTotal(childComplexity), true
+	case "SourceProgress.Share":
+		if e.ComplexityRoot.SourceProgress.Share == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.Share(childComplexity), true
+	case "SourceProgress.Stage":
+		if e.ComplexityRoot.SourceProgress.Stage == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.Stage(childComplexity), true
+	case "SourceProgress.Statements":
+		if e.ComplexityRoot.SourceProgress.Statements == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.Statements(childComplexity), true
+	case "SourceProgress.StatementsDone":
+		if e.ComplexityRoot.SourceProgress.StatementsDone == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.StatementsDone(childComplexity), true
+	case "SourceProgress.Table":
+		if e.ComplexityRoot.SourceProgress.Table == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.Table(childComplexity), true
+	case "SourceProgress.Tables":
+		if e.ComplexityRoot.SourceProgress.Tables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.Tables(childComplexity), true
+	case "SourceProgress.TablesDone":
+		if e.ComplexityRoot.SourceProgress.TablesDone == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceProgress.TablesDone(childComplexity), true
+
 	case "SourceQuerySuggestion.category":
 		if e.ComplexityRoot.SourceQuerySuggestion.Category == nil {
 			break
@@ -4350,6 +4428,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceSyncJob.ID(childComplexity), true
+	case "SourceSyncJob.Progress":
+		if e.ComplexityRoot.SourceSyncJob.Progress == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSyncJob.Progress(childComplexity), true
+	case "SourceSyncJob.Seconds":
+		if e.ComplexityRoot.SourceSyncJob.Seconds == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceSyncJob.Seconds(childComplexity), true
 	case "SourceSyncJob.Source":
 		if e.ComplexityRoot.SourceSyncJob.Source == nil {
 			break
@@ -5007,6 +5097,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceTaskStep.Notes(childComplexity), true
+	case "SourceTaskStep.Progress":
+		if e.ComplexityRoot.SourceTaskStep.Progress == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceTaskStep.Progress(childComplexity), true
 	case "SourceTaskStep.Results":
 		if e.ComplexityRoot.SourceTaskStep.Results == nil {
 			break
@@ -5019,6 +5115,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.SourceTaskStep.Search(childComplexity), true
+	case "SourceTaskStep.Seconds":
+		if e.ComplexityRoot.SourceTaskStep.Seconds == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SourceTaskStep.Seconds(childComplexity), true
 	case "SourceTaskStep.State":
 		if e.ComplexityRoot.SourceTaskStep.State == nil {
 			break
@@ -6319,6 +6421,32 @@ func (ec *executionContext) childFields_SourceProfile(ctx context.Context, field
 	return nil, fmt.Errorf("no field named %q was found under type SourceProfile", field.Name)
 }
 
+func (ec *executionContext) childFields_SourceProgress(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "Stage":
+		return ec.fieldContext_SourceProgress_Stage(ctx, field)
+	case "Table":
+		return ec.fieldContext_SourceProgress_Table(ctx, field)
+	case "Tables":
+		return ec.fieldContext_SourceProgress_Tables(ctx, field)
+	case "TablesDone":
+		return ec.fieldContext_SourceProgress_TablesDone(ctx, field)
+	case "Rows":
+		return ec.fieldContext_SourceProgress_Rows(ctx, field)
+	case "RowsTotal":
+		return ec.fieldContext_SourceProgress_RowsTotal(ctx, field)
+	case "Statements":
+		return ec.fieldContext_SourceProgress_Statements(ctx, field)
+	case "StatementsDone":
+		return ec.fieldContext_SourceProgress_StatementsDone(ctx, field)
+	case "Share":
+		return ec.fieldContext_SourceProgress_Share(ctx, field)
+	case "Bytes":
+		return ec.fieldContext_SourceProgress_Bytes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SourceProgress", field.Name)
+}
+
 func (ec *executionContext) childFields_SourceQuerySuggestion(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "description":
@@ -6649,6 +6777,10 @@ func (ec *executionContext) childFields_SourceSyncJob(ctx context.Context, field
 		return ec.fieldContext_SourceSyncJob_HasData(ctx, field)
 	case "Writing":
 		return ec.fieldContext_SourceSyncJob_Writing(ctx, field)
+	case "Progress":
+		return ec.fieldContext_SourceSyncJob_Progress(ctx, field)
+	case "Seconds":
+		return ec.fieldContext_SourceSyncJob_Seconds(ctx, field)
 	case "CreatedAt":
 		return ec.fieldContext_SourceSyncJob_CreatedAt(ctx, field)
 	case "UpdatedAt":
@@ -6945,6 +7077,10 @@ func (ec *executionContext) childFields_SourceTaskStep(ctx context.Context, fiel
 		return ec.fieldContext_SourceTaskStep_BackupId(ctx, field)
 	case "SyncJobId":
 		return ec.fieldContext_SourceTaskStep_SyncJobId(ctx, field)
+	case "Progress":
+		return ec.fieldContext_SourceTaskStep_Progress(ctx, field)
+	case "Seconds":
+		return ec.fieldContext_SourceTaskStep_Seconds(ctx, field)
 	case "Counts":
 		return ec.fieldContext_SourceTaskStep_Counts(ctx, field)
 	case "Results":
@@ -19122,6 +19258,236 @@ func (ec *executionContext) fieldContext_SourceProfile_SSLConfigured(_ context.C
 	return graphql.NewScalarFieldContext("SourceProfile", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _SourceProgress_Stage(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_Stage(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Stage, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.SourceProgressStage) graphql.Marshaler {
+			return ec.marshalNSourceProgressStage2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceProgressStage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_Stage(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "SourceProgressStage")
+}
+
+func (ec *executionContext) _SourceProgress_Table(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_Table(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Table, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_Table(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceProgress_Tables(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_Tables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Tables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_Tables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "Int")
+}
+
+func (ec *executionContext) _SourceProgress_TablesDone(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_TablesDone(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TablesDone, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_TablesDone(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "Int")
+}
+
+func (ec *executionContext) _SourceProgress_Rows(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_Rows(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Rows, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_Rows(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "Float")
+}
+
+func (ec *executionContext) _SourceProgress_RowsTotal(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_RowsTotal(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RowsTotal, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_RowsTotal(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "Float")
+}
+
+func (ec *executionContext) _SourceProgress_Statements(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_Statements(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Statements, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_Statements(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "Int")
+}
+
+func (ec *executionContext) _SourceProgress_StatementsDone(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_StatementsDone(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.StatementsDone, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_StatementsDone(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "Int")
+}
+
+func (ec *executionContext) _SourceProgress_Share(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_Share(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Share, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_Share(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "Float")
+}
+
+func (ec *executionContext) _SourceProgress_Bytes(ctx context.Context, field graphql.CollectedField, obj *model.SourceProgress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceProgress_Bytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Bytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceProgress_Bytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceProgress", field, false, false, "Float")
+}
+
 func (ec *executionContext) _SourceQuerySuggestion_description(ctx context.Context, field graphql.CollectedField, obj *model.SourceQuerySuggestion) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -21844,6 +22210,61 @@ func (ec *executionContext) fieldContext_SourceSyncJob_Writing(_ context.Context
 	return graphql.NewScalarFieldContext("SourceSyncJob", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _SourceSyncJob_Progress(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSyncJob_Progress(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Progress, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SourceProgress) graphql.Marshaler {
+			return ec.marshalOSourceProgress2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceProgress(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSyncJob_Progress(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SourceSyncJob",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SourceProgress(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SourceSyncJob_Seconds(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceSyncJob_Seconds(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Seconds, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceSyncJob_Seconds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceSyncJob", field, false, false, "Float")
+}
+
 func (ec *executionContext) _SourceSyncJob_CreatedAt(ctx context.Context, field graphql.CollectedField, obj *model.SourceSyncJob) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -24301,6 +24722,61 @@ func (ec *executionContext) _SourceTaskStep_SyncJobId(ctx context.Context, field
 }
 func (ec *executionContext) fieldContext_SourceTaskStep_SyncJobId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("SourceTaskStep", field, false, false, "String")
+}
+
+func (ec *executionContext) _SourceTaskStep_Progress(ctx context.Context, field graphql.CollectedField, obj *model.SourceTaskStep) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceTaskStep_Progress(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Progress, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SourceProgress) graphql.Marshaler {
+			return ec.marshalOSourceProgress2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceProgress(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_SourceTaskStep_Progress(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SourceTaskStep",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SourceProgress(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SourceTaskStep_Seconds(ctx context.Context, field graphql.CollectedField, obj *model.SourceTaskStep) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SourceTaskStep_Seconds(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Seconds, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SourceTaskStep_Seconds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SourceTaskStep", field, false, false, "Float")
 }
 
 func (ec *executionContext) _SourceTaskStep_Counts(ctx context.Context, field graphql.CollectedField, obj *model.SourceTaskStep) (ret graphql.Marshaler) {
@@ -32453,6 +32929,84 @@ func (ec *executionContext) _SourceProfile(ctx context.Context, sel ast.Selectio
 	return out
 }
 
+var sourceProgressImplementors = []string{"SourceProgress"}
+
+func (ec *executionContext) _SourceProgress(ctx context.Context, sel ast.SelectionSet, obj *model.SourceProgress) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, sourceProgressImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SourceProgress")
+		case "Stage":
+			out.Values[i] = ec._SourceProgress_Stage(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Table":
+			out.Values[i] = ec._SourceProgress_Table(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Tables":
+			out.Values[i] = ec._SourceProgress_Tables(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "TablesDone":
+			out.Values[i] = ec._SourceProgress_TablesDone(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Rows":
+			out.Values[i] = ec._SourceProgress_Rows(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "RowsTotal":
+			out.Values[i] = ec._SourceProgress_RowsTotal(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Statements":
+			out.Values[i] = ec._SourceProgress_Statements(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "StatementsDone":
+			out.Values[i] = ec._SourceProgress_StatementsDone(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Share":
+			out.Values[i] = ec._SourceProgress_Share(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Bytes":
+			out.Values[i] = ec._SourceProgress_Bytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var sourceQuerySuggestionImplementors = []string{"SourceQuerySuggestion"}
 
 func (ec *executionContext) _SourceQuerySuggestion(ctx context.Context, sel ast.SelectionSet, obj *model.SourceQuerySuggestion) graphql.Marshaler {
@@ -33492,6 +34046,16 @@ func (ec *executionContext) _SourceSyncJob(ctx context.Context, sel ast.Selectio
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "Progress":
+			out.Values[i] = ec._SourceSyncJob_Progress(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "Seconds":
+			out.Values[i] = ec._SourceSyncJob_Seconds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "CreatedAt":
 			out.Values[i] = ec._SourceSyncJob_CreatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -34424,6 +34988,16 @@ func (ec *executionContext) _SourceTaskStep(ctx context.Context, sel ast.Selecti
 			}
 		case "SyncJobId":
 			out.Values[i] = ec._SourceTaskStep_SyncJobId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "Progress":
+			out.Values[i] = ec._SourceTaskStep_Progress(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "Seconds":
+			out.Values[i] = ec._SourceTaskStep_Seconds(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -36563,6 +37137,16 @@ func (ec *executionContext) unmarshalNSourceProfileLoginInput2githubᚗcomᚋcli
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) unmarshalNSourceProgressStage2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceProgressStage(ctx context.Context, v any) (model.SourceProgressStage, error) {
+	var res model.SourceProgressStage
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNSourceProgressStage2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceProgressStage(ctx context.Context, sel ast.SelectionSet, v model.SourceProgressStage) graphql.Marshaler {
+	return v
+}
+
 func (ec *executionContext) unmarshalNSourceQueryExplainMode2githubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceQueryExplainMode(ctx context.Context, v any) (model.SourceQueryExplainMode, error) {
 	var res model.SourceQueryExplainMode
 	err := res.UnmarshalGQL(v)
@@ -38226,6 +38810,13 @@ func (ec *executionContext) unmarshalOSourceObjectRefInput2ᚖgithubᚗcomᚋcli
 	}
 	res, err := ec.unmarshalInputSourceObjectRefInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOSourceProgress2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceProgress(ctx context.Context, sel ast.SelectionSet, v *model.SourceProgress) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._SourceProgress(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalOSourceScriptMode2ᚖgithubᚗcomᚋclideyᚋwhodbᚋcoreᚋgraphᚋmodelᚐSourceScriptMode(ctx context.Context, v any) (*model.SourceScriptMode, error) {

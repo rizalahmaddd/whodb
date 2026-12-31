@@ -79,6 +79,7 @@ en_US:
   retryRest: Continue with the rest
   removeFromHistory: Remove from history
   progress: "{done} of {count} databases finished"
+  showInList: Show in the list
   failedCount: "{failed} of {count} databases failed. The others are not affected."
   notes: "{count} notes"
   notes_one: "{count} note"

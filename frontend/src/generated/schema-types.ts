@@ -1334,6 +1334,30 @@ export type SourceProfileLoginInput = {
   Values?: InputMaybe<Array<RecordInput>>;
 };
 
+export type SourceProgress = {
+  __typename?: 'SourceProgress';
+  Bytes: Scalars['Float']['output'];
+  Rows: Scalars['Float']['output'];
+  RowsTotal: Scalars['Float']['output'];
+  Share: Scalars['Float']['output'];
+  Stage: SourceProgressStage;
+  Statements: Scalars['Int']['output'];
+  StatementsDone: Scalars['Int']['output'];
+  Table: Scalars['String']['output'];
+  Tables: Scalars['Int']['output'];
+  TablesDone: Scalars['Int']['output'];
+};
+
+export enum SourceProgressStage {
+  Compare = 'COMPARE',
+  Copy = 'COPY',
+  Delete = 'DELETE',
+  Finish = 'FINISH',
+  Read = 'READ',
+  Structure = 'STRUCTURE',
+  Write = 'WRITE'
+}
+
 export enum SourceQueryExplainMode {
   Explain = 'Explain',
   ExplainAnalyze = 'ExplainAnalyze',
@@ -1581,6 +1605,8 @@ export type SourceSyncJob = {
   Error: Scalars['String']['output'];
   HasData: Scalars['Boolean']['output'];
   Id: Scalars['String']['output'];
+  Progress?: Maybe<SourceProgress>;
+  Seconds: Scalars['Float']['output'];
   Source: SourceSyncSide;
   Stage: SourceSyncStage;
   Statements: Scalars['Int']['output'];
@@ -1877,8 +1903,10 @@ export type SourceTaskStep = {
   Error: Scalars['String']['output'];
   Label: Scalars['String']['output'];
   Notes: Array<Scalars['String']['output']>;
+  Progress?: Maybe<SourceProgress>;
   Results: Array<SourceScriptResult>;
   Search?: Maybe<SourceValueSearch>;
+  Seconds: Scalars['Float']['output'];
   State: SourceTaskStepState;
   SyncJobId: Scalars['String']['output'];
   Target: Scalars['String']['output'];

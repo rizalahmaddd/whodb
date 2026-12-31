@@ -209,6 +209,68 @@ func TestSyncEveryDatabase(t *testing.T) {
 	}
 }
 
+// follow collects what a running step reports until the task ends.
+func follow(t *testing.T, manager *tasks.Manager, id string) (seen []tasks.Step, last *tasks.Task) {
+	t.Helper()
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		task, err := manager.Task(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if task.Status != tasks.StatusRunning {
+			return seen, task
+		}
+		if len(task.Steps) > 0 && task.Steps[0].Progress != nil {
+			seen = append(seen, task.Steps[0])
+		}
+	}
+	t.Fatal("the task did not end")
+	return nil, nil
+}
+
+func TestProgressOfRunningSteps(t *testing.T) {
+	manager, _ := newManager(t)
+	from, to := newServer(t, "SOURCE"), newServer(t, "TARGET")
+	to.prefix = from.prefix
+	const table = `CREATE TABLE big (id int PRIMARY KEY, v text);`
+	database := from.create("progress", table+`INSERT INTO big SELECT i, repeat(md5(i::text), 5) FROM generate_series(1, 200000) i; ANALYZE big`)
+	to.create("progress", table)
+	copied := to.prefix + "copied"
+	to.drop(copied)
+
+	start := func(spec tasks.Spec) ([]tasks.Step, *tasks.Task) {
+		task, err := manager.Start([]tasks.Login{from.login, to.login}, &spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return follow(t, manager, task.ID)
+	}
+	seen, last := start(tasks.Spec{Kind: tasks.KindSync, Items: []tasks.Item{{Database: database, Target: database}}, Data: &jobs.Options{Insert: true, Triggers: jobs.TriggersSkip}})
+	if last.Status != tasks.StatusDone || last.Steps[0].Counts.Inserted != 200000 || last.Steps[0].Progress != nil || last.Steps[0].Elapsed() <= 0 {
+		t.Fatalf("unexpected sync %+v", last)
+	}
+	stages, share := map[jobs.Stage]bool{}, 0.0
+	for i := range seen {
+		p := seen[i].Progress
+		stages[p.Stage] = true
+		if p.Share < share || p.Share > 1 {
+			t.Errorf("the progress went from %v to %v", share, p.Share)
+		}
+		share = p.Share
+		if p.Stage == jobs.StageCompare && p.Rows > 0 && (p.Table != "public.big" || p.RowsTotal != 200000) {
+			t.Errorf("unexpected comparison %+v", p)
+		}
+	}
+	if !stages[tasks.StageRead] || !stages[jobs.StageCompare] || !stages[jobs.StageWrite] {
+		t.Errorf("missing stages in %v", stages)
+	}
+
+	seen, last = start(tasks.Spec{Kind: tasks.KindClone, Items: []tasks.Item{{Database: database, Target: copied, Create: true}}})
+	if last.Status != tasks.StatusDone || !slices.ContainsFunc(seen, func(s tasks.Step) bool { return s.Progress.Copied > 0 }) {
+		t.Errorf("the clone never told its size: %+v", last)
+	}
+}
+
 func TestBackupRestoreAndUpload(t *testing.T) {
 	manager, directory := newManager(t)
 	from, to := newServer(t, "SOURCE"), newServer(t, "TARGET")

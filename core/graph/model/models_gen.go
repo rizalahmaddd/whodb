@@ -605,6 +605,19 @@ type SourceProfileLoginInput struct {
 	Values []*RecordInput `json:"Values,omitempty"`
 }
 
+type SourceProgress struct {
+	Stage          SourceProgressStage `json:"Stage"`
+	Table          string              `json:"Table"`
+	Tables         int                 `json:"Tables"`
+	TablesDone     int                 `json:"TablesDone"`
+	Rows           float64             `json:"Rows"`
+	RowsTotal      float64             `json:"RowsTotal"`
+	Statements     int                 `json:"Statements"`
+	StatementsDone int                 `json:"StatementsDone"`
+	Share          float64             `json:"Share"`
+	Bytes          float64             `json:"Bytes"`
+}
+
 type SourceQuerySuggestion struct {
 	Description string `json:"description"`
 	Category    string `json:"category"`
@@ -790,6 +803,8 @@ type SourceSyncJob struct {
 	StatementsDone int                        `json:"StatementsDone"`
 	HasData        bool                       `json:"HasData"`
 	Writing        bool                       `json:"Writing"`
+	Progress       *SourceProgress            `json:"Progress,omitempty"`
+	Seconds        float64                    `json:"Seconds"`
 	CreatedAt      string                     `json:"CreatedAt"`
 	UpdatedAt      string                     `json:"UpdatedAt"`
 	Tables         []*SourceSyncTableProgress `json:"Tables"`
@@ -1020,6 +1035,8 @@ type SourceTaskStep struct {
 	Bytes     float64               `json:"Bytes"`
 	BackupID  string                `json:"BackupId"`
 	SyncJobID string                `json:"SyncJobId"`
+	Progress  *SourceProgress       `json:"Progress,omitempty"`
+	Seconds   float64               `json:"Seconds"`
 	Counts    *SourceTaskCounts     `json:"Counts,omitempty"`
 	Results   []*SourceScriptResult `json:"Results"`
 	Search    *SourceValueSearch    `json:"Search,omitempty"`
@@ -2356,6 +2373,71 @@ func (e *SourceProfileLabelStrategy) UnmarshalJSON(b []byte) error {
 }
 
 func (e SourceProfileLabelStrategy) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SourceProgressStage string
+
+const (
+	SourceProgressStageRead      SourceProgressStage = "READ"
+	SourceProgressStageStructure SourceProgressStage = "STRUCTURE"
+	SourceProgressStageCompare   SourceProgressStage = "COMPARE"
+	SourceProgressStageWrite     SourceProgressStage = "WRITE"
+	SourceProgressStageDelete    SourceProgressStage = "DELETE"
+	SourceProgressStageFinish    SourceProgressStage = "FINISH"
+	SourceProgressStageCopy      SourceProgressStage = "COPY"
+)
+
+var AllSourceProgressStage = []SourceProgressStage{
+	SourceProgressStageRead,
+	SourceProgressStageStructure,
+	SourceProgressStageCompare,
+	SourceProgressStageWrite,
+	SourceProgressStageDelete,
+	SourceProgressStageFinish,
+	SourceProgressStageCopy,
+}
+
+func (e SourceProgressStage) IsValid() bool {
+	switch e {
+	case SourceProgressStageRead, SourceProgressStageStructure, SourceProgressStageCompare, SourceProgressStageWrite, SourceProgressStageDelete, SourceProgressStageFinish, SourceProgressStageCopy:
+		return true
+	}
+	return false
+}
+
+func (e SourceProgressStage) String() string {
+	return string(e)
+}
+
+func (e *SourceProgressStage) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceProgressStage(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceProgressStage", str)
+	}
+	return nil
+}
+
+func (e SourceProgressStage) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceProgressStage) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceProgressStage) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

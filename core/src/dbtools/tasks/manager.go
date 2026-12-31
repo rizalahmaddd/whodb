@@ -105,6 +105,7 @@ type activeTask struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	spec   *Spec
+	live   *live
 }
 
 // Manager owns the tasks, backups, and schedules of this process.
@@ -277,9 +278,9 @@ func (m *Manager) launch(id string, logins []Login) error {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background()) // a task outlives the request that starts it
-	active := &activeTask{cancel: cancel, done: make(chan struct{}), spec: &task.Spec}
+	active := &activeTask{cancel: cancel, done: make(chan struct{}), spec: &task.Spec, live: &live{}}
 	m.active[id] = active
-	r := &runner{manager: m, id: id, spec: &task.Spec, steps: steps, logins: logins}
+	r := &runner{manager: m, id: id, spec: &task.Spec, steps: steps, logins: logins, live: active.live}
 	go func() {
 		defer close(active.done)
 		defer cancel()
@@ -341,7 +342,11 @@ func (m *Manager) Delete(id string) error {
 
 // Task returns a task with its steps.
 func (m *Manager) Task(id string) (*Task, error) {
+	active := m.running(id)
 	task, _, err := m.store.task(id)
+	if err == nil && active != nil {
+		err = m.follow(task, active)
+	}
 	return task, err
 }
 

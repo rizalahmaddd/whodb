@@ -64,6 +64,7 @@ type runner struct {
 	spec    *Spec
 	steps   []Step
 	logins  []Login
+	live    *live
 }
 
 func (r *runner) run(ctx context.Context) (Status, error) {
@@ -95,6 +96,7 @@ func (r *runner) run(ctx context.Context) (Status, error) {
 		if step.State == StateSkipped {
 			continue
 		}
+		r.live.enter("", 0)
 		err := r.perform(ctx, i)
 		ended := time.Now()
 		step.EndedAt = &ended
@@ -174,13 +176,14 @@ func (r *runner) perform(ctx context.Context, ordinal int) error {
 	case KindBackup:
 		return r.backup(ctx, step)
 	case KindRestore:
-		_, file, err := r.manager.OpenBackup(r.spec.BackupID)
+		backup, file, err := r.manager.OpenBackup(r.spec.BackupID)
 		if err != nil {
 			return err
 		}
 		defer func() { _ = file.Close() }()
 		return r.fill(ctx, step, nil, func(ctx context.Context, target *Connection, options dbtools.RestoreOptions) ([]string, error) {
-			return target.Tools.Restore(ctx, target.Config, options, file)
+			r.live.enter(StageCopy, backup.Bytes)
+			return target.Tools.Restore(ctx, target.Config, options, liveReader{file, r.live})
 		})
 	case KindClone:
 		return r.clone(ctx, step, r.spec.SchemaOnly)
@@ -192,7 +195,7 @@ func (r *runner) perform(ctx context.Context, ordinal int) error {
 			}
 			return r.clone(ctx, step, r.spec.Data == nil)
 		}
-		return r.sync(ctx, step)
+		return r.sync(ctx, ordinal)
 	}
 
 	connection, err := OpenTools(ctx, &r.logins[step.Login], step.Database)
@@ -230,7 +233,8 @@ func (r *runner) backup(ctx context.Context, step *Step) error {
 	if err != nil {
 		return err
 	}
-	guard := &spaceGuard{w: file, path: path}
+	guard := liveWriter{&spaceGuard{w: file, path: path}, r.live}
+	r.live.enter(StageCopy, 0)
 	err = connection.Tools.Dump(ctx, connection.Config, dbtools.DumpOptions{Plain: r.spec.Plain, SchemaOnly: r.spec.SchemaOnly}, guard)
 	size, sizeErr := file.Seek(0, io.SeekCurrent)
 	if err = errors.Join(err, sizeErr, file.Close()); err != nil {
@@ -327,9 +331,10 @@ func (r *runner) clone(ctx context.Context, step *Step, schemaOnly bool) error {
 			return err
 		}
 	}
+	r.live.enter(StageCopy, 0)
 	return r.fill(ctx, step, &databases[position], func(ctx context.Context, target *Connection, options dbtools.RestoreOptions) ([]string, error) {
 		return pipe(ctx, from.Tools, from.Config, dbtools.DumpOptions{SchemaOnly: schemaOnly}, func(ctx context.Context, dump io.Reader) ([]string, error) {
-			return target.Tools.Restore(ctx, target.Config, options, dump)
+			return target.Tools.Restore(ctx, target.Config, options, liveReader{dump, r.live})
 		})
 	})
 }
@@ -406,7 +411,9 @@ func (r *runner) snapshot(ctx context.Context, side *jobs.Side) (*snapshot, erro
 
 // sync hands one pair of databases to the sync jobs, whose page shows the
 // details. It never drops anything from the structure of the target.
-func (r *runner) sync(ctx context.Context, step *Step) error {
+func (r *runner) sync(ctx context.Context, ordinal int) error {
+	step := &r.steps[ordinal]
+	r.live.enter(StageRead, 0)
 	from, err := Open(ctx, &r.logins[0], step.Database)
 	if err != nil {
 		return err
@@ -480,17 +487,15 @@ func (r *runner) sync(ctx context.Context, step *Step) error {
 		return err
 	}
 	step.SyncJobID = job.ID
+	if err := r.manager.store.saveStep(r.id, ordinal, step); err != nil {
+		return errors.Join(err, r.manager.syncs.Stop(job.ID))
+	}
 	if job, err = r.manager.syncs.Wait(ctx, job.ID); err != nil {
 		return err
 	}
+	step.Counts.addTables(job)
 	for i := range job.Tables {
 		table := &job.Tables[i]
-		step.Counts.ToInsert += table.ToInsert
-		step.Counts.ToUpdate += table.ToUpdate
-		step.Counts.Extra += table.Extra
-		step.Counts.Inserted += table.Inserted
-		step.Counts.Updated += table.Updated
-		step.Counts.Deleted += table.Deleted
 		switch {
 		case table.Error != "":
 			step.Notes = append(step.Notes, dbsync.TableID(table.Schema, table.Name)+": "+table.Error)

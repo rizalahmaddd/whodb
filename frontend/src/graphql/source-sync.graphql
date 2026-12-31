@@ -17,6 +17,8 @@ fragment SourceSyncJobFields on SourceSyncJob {
   StatementsDone
   HasData
   Writing
+  Seconds
+  Progress { Stage Table Tables TablesDone Rows RowsTotal Statements StatementsDone Share Bytes }
   CreatedAt
   UpdatedAt
   Tables {

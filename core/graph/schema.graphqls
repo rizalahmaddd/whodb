@@ -882,6 +882,34 @@ type SourceSyncSide {
   Database: String!
 }
 
+enum SourceProgressStage {
+  READ
+  STRUCTURE
+  COMPARE
+  WRITE
+  DELETE
+  FINISH
+  COPY
+}
+
+# How far running work is.
+type SourceProgress {
+  Stage: SourceProgressStage!
+  # Empty while the work is being prepared.
+  Table: String!
+  Tables: Int!
+  TablesDone: Int!
+  # Rows of Table. The total is an estimate while comparing, 0 when unknown.
+  Rows: Float!
+  RowsTotal: Float!
+  Statements: Int!
+  StatementsDone: Int!
+  # From 0 to 1, where 0 can also mean that it is not known.
+  Share: Float!
+  # Size of the compressed copy moved so far.
+  Bytes: Float!
+}
+
 type SourceSyncJob {
   Id: String!
   Status: SourceSyncStatus!
@@ -893,6 +921,10 @@ type SourceSyncJob {
   StatementsDone: Int!
   HasData: Boolean!
   Writing: Boolean!
+  # Null unless the job is running.
+  Progress: SourceProgress
+  # How long the current run has taken so far.
+  Seconds: Float!
   CreatedAt: String!
   UpdatedAt: String!
   Tables: [SourceSyncTableProgress!]!
@@ -1236,6 +1268,10 @@ type SourceTaskStep {
   Bytes: Float!
   BackupId: String!
   SyncJobId: String!
+  # Null unless the step is running.
+  Progress: SourceProgress
+  # How long the step has been running or took.
+  Seconds: Float!
   Counts: SourceTaskCounts
   Results: [SourceScriptResult!]!
   Search: SourceValueSearch

@@ -67,7 +67,8 @@ query SourceNameSearch($connectionId: String!, $databases: [String!]!, $term: St
 fragment SourceTaskFields on SourceTask {
     Id Kind Status Error Source Target Detail Scheduled CreatedAt UpdatedAt
     Steps {
-        Label Database Target Create State Code Error Notes Bytes BackupId SyncJobId
+        Label Database Target Create State Code Error Notes Bytes BackupId SyncJobId Seconds
+        Progress { Stage Table Tables TablesDone Rows RowsTotal Statements StatementsDone Share Bytes }
         Counts { Structure ToInsert ToUpdate Extra Inserted Updated Deleted }
         Results { Command Columns Rows Truncated }
         Search { Tables Skipped Matches { Schema Table Column Rows } }

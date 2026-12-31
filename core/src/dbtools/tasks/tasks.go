@@ -251,6 +251,9 @@ type Step struct {
 
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	EndedAt   *time.Time `json:"endedAt,omitempty"`
+
+	// Progress is nil unless the step is running.
+	Progress *Progress `json:"-"`
 }
 
 // Task is a snapshot of a task.

@@ -590,7 +590,10 @@ func taskToModel(task *tasks.Task, held connectionsByLogin) *model.SourceTask {
 		step := &task.Steps[i]
 		result := &model.SourceTaskStep{
 			Label: loginLabel(spec.Logins[step.Login], held), Database: step.Database, Target: step.Target, Create: step.Create, State: model.SourceTaskStepState(step.State),
-			Code: step.Code, Error: step.Error, Notes: nonNil(step.Notes), Bytes: float64(step.Bytes), BackupID: step.BackupID, SyncJobID: step.SyncJobID, Results: []*model.SourceScriptResult{},
+			Code: step.Code, Error: step.Error, Notes: nonNil(step.Notes), Bytes: float64(step.Bytes), BackupID: step.BackupID, SyncJobID: step.SyncJobID, Seconds: step.Elapsed().Seconds(), Results: []*model.SourceScriptResult{},
+		}
+		if step.Progress != nil {
+			result.Progress = progressToModel(&step.Progress.Progress, step.Progress.Copied)
 		}
 		if c := step.Counts; c != nil {
 			result.Counts = &model.SourceTaskCounts{
