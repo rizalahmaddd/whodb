@@ -1,0 +1,344 @@
+en_US:
+  title: Tools
+  description: Work with whole servers and databases. Every tool that writes asks first and respects the read-only lock.
+  collapseTools: Hide the list of tools
+  expandTools: Show the list of tools
+  tool.sync: Sync
+  tool.backup: Backup and restore
+  tool.clone: Clone database
+  tool.activity: Server activity
+  tool.health: Health and size
+  tool.queries: Slow queries
+  tool.users: Users and access
+  tool.search: Search databases
+  tool.script: Run SQL on many
+  tool.schedules: Schedules
+  hint.sync: Compare two databases, or all databases of two servers, and copy structure or data.
+  hint.backup: Back up one or all databases, download the files, and restore them to any server.
+  hint.clone: Copy a database on the same server or to another one.
+  hint.activity: See running queries and what blocks what. Cancel a query or close a session.
+  hint.health: Find large tables, unused indexes, tables that need VACUUM, and sequences near their end.
+  hint.queries: Find the queries that cost the most time and see how the server runs them.
+  hint.users: Create users and give them read or write access per database.
+  hint.search: Find a table, a column, or a value in several databases at once.
+  hint.script: Run the same SQL in several databases, with a test run first.
+  hint.schedules: Back up or sync automatically at fixed times.
+
+  connection: Connection
+  chooseConnection: Choose a connection
+  connectionLocked: This connection is locked as read-only. Unlock it from the profile menu in the sidebar to make changes.
+  databases: Databases
+  chooseDatabase: Choose a database
+  loadingDatabases: Loading databases…
+  searchDatabases: Search databases
+  selectAllDatabases: Select all databases
+  selectDatabase: "Select {name}"
+  selectedCount: "{count} selected"
+  noDatabases: No databases found.
+  noAccess: No access
+  keep: Keep it running
+  open: Open
+  download: Download
+  refresh: Refresh
+  name: Name
+  type: Type
+  size: Size
+  table: Table
+  rows: Rows
+  user: User
+  duration: Duration
+  stateLabel: State
+  kindLabel: Kind
+  recent: Recent
+  scheduled: Scheduled
+
+  kind.BACKUP: Backup
+  kind.RESTORE: Restore
+  kind.CLONE: Clone
+  kind.SYNC: Sync
+  kind.SCRIPT: Run SQL
+  kind.SEARCH: Search
+  kind.MAINTAIN: Maintenance
+  status.RUNNING: Running
+  status.STOPPED: Stopped
+  status.FAILED: Failed
+  status.DONE: Done
+  state.PENDING: Waiting
+  state.RUNNING: Running
+  state.DONE: Done
+  state.WARNING: With notes
+  state.SKIPPED: Skipped
+  state.FAILED: Failed
+  state.STOPPED: Stopped
+  code.created: The database was created.
+  code.same: No differences.
+  code.different: Different.
+  code.missingTarget: This database does not exist in the target.
+  code.earlierFailed: Left out because an earlier database failed.
+  stop: Stop
+  retryRest: Continue with the rest
+  removeFromHistory: Remove from history
+  progress: "{done} of {count} databases finished"
+  failedCount: "{failed} of {count} databases failed. The others are not affected."
+  notes: "{count} notes"
+  notes_one: "{count} note"
+  downloadSize: "Download ({size})"
+  syncDetails: Show details per table
+  firstRows: "Only the first {count} rows are shown."
+  countStructure: "{count} structure differences"
+  countStructure_one: "{count} structure difference"
+  countToInsert: "{count} new rows"
+  countToInsert_one: "{count} new row"
+  countToUpdate: "{count} changed rows"
+  countToUpdate_one: "{count} changed row"
+  countExtra: "{count} rows only in the target"
+  countExtra_one: "{count} row only in the target"
+  countInserted: "{count} added"
+  countUpdated: "{count} updated"
+  countDeleted: "{count} deleted"
+  searchSummary: "Searched {tables} tables, found in {count} columns."
+  searchSkipped: "{count} tables could not be searched"
+  searchSkipped_one: "{count} table could not be searched"
+
+  format: Format
+  formatRestorable: Can be restored here
+  formatRestorableHint: Compressed, for pg_restore and this page.
+  formatPlain: SQL text
+  formatPlainHint: To read or to run with psql. It cannot be restored from this page.
+  schemaOnly: Structure only
+  schemaOnlyOption: Only the structure, without rows
+  backupRun: "Back up {count} databases"
+  backupRun_one: "Back up {count} database"
+  storedBackups: Stored backups
+  storedHint: The files stay on the WhoDB server until you delete them. They are not encrypted, so anyone who can read its data folder can read them.
+  uploadBackup: Upload a backup
+  noBackups: There are no backups for the connections of this session yet.
+  uploaded: Uploaded
+  downloadOf: "Download the backup of {name}"
+  deleteOf: "Delete the backup of {name}"
+  deleteBackupTitle: Delete this backup?
+  deleteBackupDescription: "The backup file of {database} is removed from the server for good."
+  restore: Restore
+  restoreTitle: "Restore {database}"
+  restoreDescription: "Backup from {date} of {label}."
+  restoreTo: Restore to
+  targetDatabase: Target database
+  newDatabase: New database
+  newDatabaseHint: Creates it and fills it. If that fails, it is removed again.
+  existingDatabase: Replace an existing database
+  replaceHint: Objects from the copy replace those with the same name. Either everything is replaced or nothing.
+  databaseName: Name of the new database
+  databaseToReplace: Database to replace
+  keepOwners: Keep owners and privileges
+  keepOwnersHint: Needs the same users on the target server. Otherwise your login owns everything.
+  confirmReplace: "Type {database} to confirm that its contents are replaced."
+
+  cloneFrom: Copy from
+  cloneTo: Copy to
+  cloneRun: Clone database
+  sameDatabase: Source and target are the same database.
+
+  connections: Connections
+  cacheHits: Read from memory
+  uptime: Running for
+  version: Version
+  activityLimited: This login does not see the queries of other users. That needs the role pg_read_all_stats.
+  searchSessions: Search user, database, or query
+  showIdle: Show idle sessions
+  autoRefresh: Refresh every 5 seconds
+  blockedBy: "Blocked by {pids}"
+  blocksOthers: Blocks others
+  waitsFor: "Waits for {wait}"
+  ownSession: This session
+  noSessions: Nothing is running right now.
+  cancelQuery: Cancel query
+  endSession: Close session
+  cancelQueryTitle: "Cancel the query of session {pid}?"
+  cancelQueryDescription: The query stops and its changes are undone. The session stays connected.
+  endSessionTitle: "Close session {pid}?"
+  endSessionDescription: The program loses its connection and any open transaction is undone.
+  queryCancelled: "The query of session {pid} was cancelled."
+  sessionEnded: "Session {pid} was closed."
+  sessionGone: "Session {pid} had already ended."
+
+  needVacuum: Tables that need VACUUM
+  indexIssues: Index problems
+  wraparound: Transaction IDs used
+  tabTables: "Tables ({count})"
+  tabIndexes: "Indexes ({count})"
+  tabKeys: "Foreign keys without index ({count})"
+  tabSequences: "Sequences ({count})"
+  vacuumAll: VACUUM the whole database
+  analyzeAll: ANALYZE the whole database
+  vacuumHint: VACUUM frees the space of deleted rows for new ones and does not block reading or writing. ANALYZE refreshes the statistics for the query planner.
+  indexes: Indexes
+  index: Index
+  deadRows: Dead rows
+  lastVacuum: Last VACUUM
+  lastAnalyze: Last ANALYZE
+  needsVacuum: Needs VACUUM
+  never: Never
+  noTables: This database has no tables.
+  issue: Problem
+  fix: Fix
+  index.UNUSED: Never used since the statistics began.
+  index.DUPLICATE: "Same as {twin}."
+  index.INVALID: Broken by a build that did not finish. The server does not use it.
+  indexHint: "Statistics since: {since}. An index can still be needed on a replica or for a rare report, so check before you drop it."
+  copySql: Copy SQL
+  openInRunSql: Open in Run SQL
+  keysHint: Deleting or changing a row in the referenced table has to read these tables completely.
+  keysNone: Every foreign key has an index.
+  foreignKey: Foreign key
+  sequencesHint: Adding rows fails once a sequence reaches its end.
+  sequencesNone: No sequence is more than half used.
+  sequence: Sequence
+  lastValue: Last value
+  maxValue: Highest value
+  used: Used
+
+  explainOwn: Explain a query
+  statsNotEnabled: Query statistics are not collected in this database yet. Turning them on creates the extension pg_stat_statements.
+  statsNotLoaded: "The server does not load pg_stat_statements. An administrator has to add it to shared_preload_libraries and restart the server. You can still explain a query."
+  enableStats: Turn on query statistics
+  orderBy: Order by
+  order.TOTAL_TIME: Total time
+  order.MEAN_TIME: Average time
+  order.CALLS: Number of calls
+  resetStats: Start counting again
+  resetStatsTitle: Start counting again?
+  resetStatsDescription: The statistics collected so far are removed for everyone.
+  shareOfTime: Share of time
+  totalTime: Total
+  meanTime: Average
+  maxTime: Longest
+  calls: Calls
+  noStatements: No queries have been counted yet.
+  explain: Explain
+  planTitle: How the server runs this query
+  planDescription: The plan shows which indexes are used and where the time goes.
+  showPlan: Show plan
+  runAndMeasure: Run and measure
+  measureHint: Measuring really runs the query, but read-only. Replace $1 with a value first.
+  copyPlan: Copy plan
+
+  createUser: Create user
+  searchUsers: Search users
+  rights: Rights
+  memberOf: Member of
+  ownsDatabases: Owns
+  validUntil: Valid until
+  you: This login
+  flag.superuser: Superuser
+  flag.createDatabase: Creates databases
+  flag.createRole: Creates users
+  flag.replication: Replication
+  flag.noLogin: Cannot log in
+  roleAction.PASSWORD: Password
+  roleAction.GRANT: Give access
+  roleAction.REVOKE: Remove access
+  roleAction.DROP: Delete
+  role.CREATE: Create a user
+  role.PASSWORD: "New password for {role}"
+  role.GRANT: "Give {role} access"
+  role.REVOKE: "Remove the access of {role}"
+  role.DROP: "Delete {role}"
+  roleHint.CREATE: Creates a login and gives it access to the databases you choose.
+  roleHint.PASSWORD: Programs that use the old password can no longer connect.
+  roleHint.GRANT: Covers the tables that exist now and those your login creates later.
+  roleHint.REVOKE: Takes away what was given to this user in the databases you choose.
+  roleHint.DROP: Removes the user and its rights. A user that still owns something cannot be deleted.
+  userName: Name
+  password: Password
+  generatePassword: Generate
+  passwordHint: Copy it now. It cannot be shown again.
+  access: Access
+  access.READ: Read only
+  accessHint.READ: Reads all tables, changes nothing.
+  access.WRITE: Read and write
+  accessHint.WRITE: Also adds, changes, and deletes rows.
+  previewSql: Preview SQL
+  applyChange: Apply
+  roleChanged: "{role} was changed."
+  confirmDropRole: "Type {role} to confirm."
+
+  searchFor: Search for
+  searchNames: Names
+  searchNamesHint: Tables, columns, views, and functions.
+  searchValues: A value
+  searchValuesHint: Reads every table, which takes a while on large databases.
+  nameTerm: Part of the name
+  valueTerm: Value to find
+  exact: Match the whole value
+  exactHint: Faster and finds fewer rows.
+  searchNone: Nothing found.
+
+  scriptTotal: "{count} databases on {connections} connections"
+  howToRun: How to run it
+  mode.DRY_RUN: Test run
+  modeHint.DRY_RUN: Runs everything and undoes it. Nothing is kept.
+  mode.TRANSACTION: All or nothing
+  modeHint.TRANSACTION: Per database, an error undoes the whole script.
+  mode.SEPARATE: One by one
+  modeHint.SEPARATE: Keeps each statement as it finishes. Needed for VACUUM or CREATE INDEX CONCURRENTLY.
+  stopOnError: Stop at the first database that fails
+  stopOnErrorHint: The databases after it are left out and you can continue later.
+  scriptLocked: A chosen connection is locked as read-only, so only a test run that reads is possible.
+  confirmCount: "Type {count} to confirm that the script changes {count} databases."
+  scriptRun: "Run on {count} databases"
+  scriptRun_one: "Run on {count} database"
+  scriptTest: "Test on {count} databases"
+  scriptTest_one: "Test on {count} database"
+
+  syncStructure: Structure
+  syncStructureHint: Creates missing databases, tables, columns, and more. Never drops anything.
+  syncInsert: Add new rows
+  syncUpdate: Overwrite changed rows
+  syncDelete: Delete rows that are only in the target
+  triggersLabel: Tables with active triggers
+  sourceDatabase: Source database
+  newNamed: "{name} (new)"
+  targetOf: "Target of {name}"
+  willBeCreated: Will be created
+  exists: Exists
+  onlyInTarget: "Only in the target and left alone: {names}"
+  sameTargetTwice: Two databases have the same target. Choose another target for one of them.
+  compareAll: "Compare {count} databases"
+  compareAllHint: Only reads. The result lists the differences per database.
+  writeAllTitle: Sync to the target
+  missingSkipped: Databases that do not exist in the target are skipped, because the structure is not selected.
+  confirmDeleteOne: "Type {database} to confirm deleting rows."
+  confirmDeleteCount: "Type {count} to confirm deleting rows in {count} databases."
+  syncAllRun: "Sync {count} databases"
+  syncAllRun_one: "Sync {count} database"
+
+  newSchedule: New schedule
+  newScheduleHint: Runs on the WhoDB server, also when nobody is logged in.
+  noSchedules: Nothing is scheduled yet.
+  whatToDo: What to do
+  everyDatabase: Every database
+  everyDatabaseHint: Includes databases that are added later.
+  someDatabases: Only these
+  sameConnection: Choose two different connections.
+  keepLast: Backups to keep per database
+  repeat: Repeat
+  unit.HOURS: Every few hours
+  unit.DAY: Every day
+  unit.WEEK: Every week
+  hoursBetween: Hours between runs
+  day: Day
+  timeIn: "Time ({zone})"
+  confirmScheduleDelete: "Type {text} to confirm that every run deletes rows that are only in the target."
+  scheduleCredentials: The login of each connection is stored on the WhoDB server, encrypted, for as long as the schedule exists.
+  saveSchedule: Save schedule
+  enabledOf: "{name} is on"
+  everyHours: "Every {count} hours"
+  everyHours_one: "Every hour"
+  everyDay: "Every day at {clock} ({zone})"
+  everyWeek: "Every {day} at {clock} ({zone})"
+  nextRun: "Next: {date}"
+  lastRun: "Last: {date}"
+  lastResult: Last result
+  runNow: Run now
+  deleteScheduleTitle: "Delete {name}?"
+  deleteScheduleDescription: It no longer runs and the stored logins are removed. Backups it made stay.

@@ -277,6 +277,7 @@ func sourceTraitsToModel(traits source.TypeTraits) *model.SourceTraits {
 			ExplainMode:               model.SourceQueryExplainMode(traits.Query.ExplainMode),
 			SupportsReadOnlyExecution: traits.Query.SupportsReadOnlyExecution,
 			SupportsSync:              traits.Query.SupportsSync,
+			SupportsTools:             traits.Query.SupportsTools,
 			SequentialPaginationOnly:  traits.Query.SequentialPaginationOnly,
 		},
 		MockData: &model.SourceMockDataTraits{

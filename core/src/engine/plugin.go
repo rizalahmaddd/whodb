@@ -127,6 +127,15 @@ func NewPluginConfig(credentials *Credentials) *PluginConfig {
 	}
 }
 
+// ForDatabase returns a copy of the config that points at another database of
+// the same server.
+func (c *PluginConfig) ForDatabase(name string) *PluginConfig {
+	credentials, config := *c.Credentials, *c
+	credentials.Database = name
+	config.Credentials = &credentials
+	return &config
+}
+
 // OperationContext returns the configured request context or context.Background().
 func (c *PluginConfig) OperationContext() context.Context {
 	if c != nil && c.Context != nil {

@@ -572,6 +572,8 @@ type SourceQueryTraits {
   SupportsReadOnlyExecution: Boolean!
   # Whether SourceSync* operations accept this type.
   SupportsSync: Boolean!
+  # Whether the server tools accept this type.
+  SupportsTools: Boolean!
   ExplainMode: SourceQueryExplainMode!
   SequentialPaginationOnly: Boolean!
 }
@@ -942,6 +944,370 @@ type UpdateInfo {
   releaseURL: String!
 }
 
+# =============================================================================
+# Server tools
+# =============================================================================
+
+type SourceDatabase {
+  Name: String!
+  Owner: String!
+  # Null when the login may not read the size.
+  Bytes: Float
+  Encoding: String!
+  Collate: String!
+  Current: Boolean!
+  CanAccess: Boolean!
+}
+
+type SourceServerSession {
+  Pid: Int!
+  StartedAt: String!
+  User: String!
+  Database: String!
+  Application: String!
+  Client: String!
+  State: String!
+  Wait: String!
+  Query: String!
+  Seconds: Float!
+  BlockedBy: [Int!]!
+  Own: Boolean!
+}
+
+type SourceServerActivity {
+  Version: String!
+  StartedAt: String!
+  Connections: Int!
+  MaxConnections: Int!
+  CacheHitRatio: Float!
+  # The login may not see the queries of other users.
+  Limited: Boolean!
+  Sessions: [SourceServerSession!]!
+}
+
+type SourceTableHealth {
+  Schema: String!
+  Name: String!
+  Rows: Float!
+  Bytes: Float!
+  IndexBytes: Float!
+  DeadRows: Float!
+  LastVacuum: String
+  LastAnalyze: String
+  NeedsVacuum: Boolean!
+}
+
+enum SourceIndexIssueKind {
+  UNUSED
+  DUPLICATE
+  INVALID
+}
+
+type SourceIndexIssue {
+  Schema: String!
+  Table: String!
+  Name: String!
+  Bytes: Float!
+  Kind: SourceIndexIssueKind!
+  Twin: String!
+  Definition: String!
+  Fix: String!
+}
+
+type SourceForeignKeyIssue {
+  Schema: String!
+  Table: String!
+  Name: String!
+  Columns: [String!]!
+  Fix: String!
+}
+
+type SourceSequenceIssue {
+  Schema: String!
+  Name: String!
+  # Text, because these go beyond what a JSON number holds exactly.
+  Last: String!
+  Max: String!
+  Percent: Float!
+}
+
+type SourceDatabaseHealth {
+  Bytes: Float!
+  WraparoundPercent: Float!
+  StatsSince: String
+  Tables: [SourceTableHealth!]!
+  Indexes: [SourceIndexIssue!]!
+  ForeignKeys: [SourceForeignKeyIssue!]!
+  Sequences: [SourceSequenceIssue!]!
+}
+
+enum SourceStatementOrder {
+  TOTAL_TIME
+  MEAN_TIME
+  CALLS
+}
+
+type SourceStatement {
+  Query: String!
+  User: String!
+  Calls: Float!
+  TotalMillis: Float!
+  MeanMillis: Float!
+  MaxMillis: Float!
+  Rows: Float!
+  Share: Float!
+  CacheHitRatio: Float!
+}
+
+type SourceStatementStats {
+  Installed: Boolean!
+  Loaded: Boolean!
+  Statements: [SourceStatement!]!
+}
+
+type SourceRole {
+  Name: String!
+  Login: Boolean!
+  Superuser: Boolean!
+  CreateDatabase: Boolean!
+  CreateRole: Boolean!
+  Replication: Boolean!
+  ConnectionLimit: Int!
+  ValidUntil: String
+  MemberOf: [String!]!
+  OwnsDatabases: [String!]!
+  Current: Boolean!
+}
+
+enum SourceRoleAction {
+  CREATE
+  PASSWORD
+  GRANT
+  REVOKE
+  DROP
+}
+
+enum SourceAccessLevel {
+  READ
+  WRITE
+}
+
+input SourceRoleChangeInput {
+  Action: SourceRoleAction!
+  Role: String!
+  Password: String
+  Databases: [String!]
+  Access: SourceAccessLevel
+}
+
+type SourceRoleStatement {
+  Database: String!
+  SQL: String!
+}
+
+type SourceNameMatch {
+  Database: String!
+  Kind: String!
+  Schema: String!
+  Table: String!
+  Name: String!
+  Type: String!
+}
+
+type SourceNameSearch {
+  Matches: [SourceNameMatch!]!
+  # Databases that could not be searched, with the reason.
+  Errors: [String!]!
+}
+
+enum SourceTaskKind {
+  BACKUP
+  RESTORE
+  CLONE
+  SYNC
+  SCRIPT
+  SEARCH
+  MAINTAIN
+}
+
+enum SourceTaskStatus {
+  RUNNING
+  STOPPED
+  FAILED
+  DONE
+}
+
+enum SourceTaskStepState {
+  PENDING
+  RUNNING
+  DONE
+  WARNING
+  SKIPPED
+  FAILED
+  STOPPED
+}
+
+enum SourceScriptMode {
+  DRY_RUN
+  TRANSACTION
+  SEPARATE
+}
+
+enum SourceMaintenanceAction {
+  VACUUM
+  ANALYZE
+  REINDEX
+}
+
+input SourceTaskItemInput {
+  # The connection the database belongs to. A clone, restore, or sync has one
+  # source and one target connection for all items.
+  ConnectionId: String!
+  Database: String!
+  Target: String
+  Create: Boolean
+}
+
+input SourceTaskInput {
+  Kind: SourceTaskKind!
+  Items: [SourceTaskItemInput!]!
+  # Works on every database of the connection. Only for backups and syncs.
+  All: Boolean
+  ConnectionId: String
+  TargetConnectionId: String
+  SchemaOnly: Boolean
+  # Writes SQL text instead of the format that can be restored.
+  Plain: Boolean
+  KeepOwners: Boolean
+  BackupId: String
+  Structure: Boolean
+  Data: SourceSyncOptionsInput
+  Script: String
+  Mode: SourceScriptMode
+  StopOnError: Boolean
+  Term: String
+  Exact: Boolean
+  Action: SourceMaintenanceAction
+  Schema: String
+  Table: String
+  # What the user typed to confirm a change that loses data.
+  Confirmation: String
+}
+
+type SourceTaskCounts {
+  Structure: Int!
+  ToInsert: Float!
+  ToUpdate: Float!
+  Extra: Float!
+  Inserted: Float!
+  Updated: Float!
+  Deleted: Float!
+}
+
+type SourceScriptResult {
+  Command: String!
+  Columns: [String!]!
+  Rows: [[String]!]!
+  Truncated: Boolean!
+}
+
+type SourceValueMatch {
+  Schema: String!
+  Table: String!
+  Column: String!
+  Rows: [String!]!
+}
+
+type SourceValueSearch {
+  Tables: Int!
+  Matches: [SourceValueMatch!]!
+  Skipped: [String!]!
+}
+
+type SourceTaskStep {
+  Label: String!
+  Database: String!
+  Target: String!
+  Create: Boolean!
+  State: SourceTaskStepState!
+  Code: String!
+  Error: String!
+  Notes: [String!]!
+  Bytes: Float!
+  BackupId: String!
+  SyncJobId: String!
+  Counts: SourceTaskCounts
+  Results: [SourceScriptResult!]!
+  Search: SourceValueSearch
+}
+
+type SourceTask {
+  Id: String!
+  Kind: SourceTaskKind!
+  Status: SourceTaskStatus!
+  Error: String!
+  Source: String!
+  Target: String!
+  # Names what the task works with, such as the search term.
+  Detail: String!
+  Scheduled: Boolean!
+  Steps: [SourceTaskStep!]!
+  CreatedAt: String!
+  UpdatedAt: String!
+}
+
+type SourceBackup {
+  Id: String!
+  Label: String!
+  Database: String!
+  Bytes: Float!
+  Plain: Boolean!
+  SchemaOnly: Boolean!
+  Uploaded: Boolean!
+  Scheduled: Boolean!
+  CreatedAt: String!
+}
+
+enum SourceScheduleUnit {
+  HOURS
+  DAY
+  WEEK
+}
+
+input SourceScheduleInput {
+  # Replaces the schedule with this ID.
+  Id: String
+  Name: String!
+  Task: SourceTaskInput!
+  KeepLast: Int
+  Unit: SourceScheduleUnit!
+  Every: Int
+  Clock: String
+  Weekday: Int
+  Zone: String
+}
+
+type SourceSchedule {
+  Id: String!
+  Name: String!
+  Kind: SourceTaskKind!
+  Source: String!
+  Target: String!
+  # Empty when the schedule covers every database.
+  Databases: [String!]!
+  KeepLast: Int!
+  Unit: SourceScheduleUnit!
+  Every: Int!
+  Clock: String!
+  Weekday: Int!
+  Zone: String!
+  Enabled: Boolean!
+  NextRun: String!
+  LastRun: String
+  LastTaskId: String!
+  LastError: String!
+}
+
 type HealthStatus {
   Server: String!
   Database: String!
@@ -965,6 +1331,21 @@ type Query {
   SourceSyncJobs: [SourceSyncJob!]!
   SourceSyncJob(id: String!): SourceSyncJob!
   SourceSyncRowDifferences(id: String!, table: Int!, after: String): SourceSyncRowPage!
+  SourceDatabases(connectionId: String!): [SourceDatabase!]!
+  SourceServerActivity(connectionId: String!): SourceServerActivity!
+  SourceDatabaseHealth(side: SourceSyncSideInput!): SourceDatabaseHealth!
+  SourceStatementStats(side: SourceSyncSideInput!, order: SourceStatementOrder!): SourceStatementStats!
+  # Analyze runs the query, read-only, to measure it.
+  SourceQueryPlan(side: SourceSyncSideInput!, query: String!, analyze: Boolean!): String!
+  SourceRoles(connectionId: String!): [SourceRole!]!
+  # The SQL of a role change, with the password hidden.
+  SourceRolePlan(connectionId: String!, change: SourceRoleChangeInput!): [SourceRoleStatement!]!
+  SourceNameSearch(connectionId: String!, databases: [String!]!, term: String!): SourceNameSearch!
+  # Recent tasks of the logins this session holds, without their steps.
+  SourceTasks(kinds: [SourceTaskKind!]): [SourceTask!]!
+  SourceTask(id: String!): SourceTask!
+  SourceBackups: [SourceBackup!]!
+  SourceSchedules: [SourceSchedule!]!
   SourceSyncQuery(from: SourceSyncSideInput!, to: SourceSyncSideInput!, query: String!): SourceSyncQueryResult!
   SourceSyncProfiles: [SourceSyncProfile!]!
   SourceSessionMetadata: SourceSessionMetadata
@@ -1124,6 +1505,27 @@ type Mutation {
   DeleteSourceSync(id: String!): StatusResponse!
   SaveSourceSyncProfile(from: SourceSyncSideInput!, to: SourceSyncSideInput!, name: String!, setup: String!): SourceSyncProfile!
   DeleteSourceSyncProfile(id: String!): StatusResponse!
+  # Cancels the query of a session, or closes the session. Status is false when
+  # that session has already ended.
+  EndSourceServerSession(connectionId: String!, pid: Int!, startedAt: String!, terminate: Boolean!): StatusResponse!
+  EnableSourceStatementStats(side: SourceSyncSideInput!): StatusResponse!
+  ResetSourceStatementStats(side: SourceSyncSideInput!): StatusResponse!
+  ChangeSourceRole(connectionId: String!, change: SourceRoleChangeInput!): StatusResponse!
+  StartSourceTask(task: SourceTaskInput!): SourceTask!
+  StopSourceTask(id: String!): SourceTask!
+  # Runs the steps again that did not finish.
+  RetrySourceTask(id: String!): SourceTask!
+  DeleteSourceTask(id: String!): StatusResponse!
+  DeleteSourceBackup(id: String!): StatusResponse!
+  # The parts of the file follow over HTTP.
+  StartSourceBackupUpload(connectionId: String!, name: String!): String!
+  FinishSourceBackupUpload(id: String!): SourceBackup!
+  CancelSourceBackupUpload(id: String!): StatusResponse!
+  # Stores the logins of the task on the server, encrypted.
+  SaveSourceSchedule(schedule: SourceScheduleInput!): SourceSchedule!
+  SetSourceScheduleEnabled(id: String!, enabled: Boolean!): StatusResponse!
+  RunSourceSchedule(id: String!): SourceTask!
+  DeleteSourceSchedule(id: String!): StatusResponse!
   # Disconnects one connection; removing the last one ends the session.
   RemoveSourceConnection(id: String!): StatusResponse!
   # Explicitly exports the authenticated connection; secrets require consent.

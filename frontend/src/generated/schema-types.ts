@@ -375,13 +375,21 @@ export type MockDataTableInfo = {
 export type Mutation = {
   __typename?: 'Mutation';
   AddSourceRow: StatusResponse;
+  CancelSourceBackupUpload: StatusResponse;
+  ChangeSourceRole: StatusResponse;
   CreateSourceObject: StatusResponse;
   CreateSourceObjectFromDefinition: StatusResponse;
+  DeleteSourceBackup: StatusResponse;
   DeleteSourceRow: StatusResponse;
+  DeleteSourceSchedule: StatusResponse;
   DeleteSourceSync: StatusResponse;
   DeleteSourceSyncProfile: StatusResponse;
+  DeleteSourceTask: StatusResponse;
+  EnableSourceStatementStats: StatusResponse;
+  EndSourceServerSession: StatusResponse;
   ExecuteConfirmedSQL: AiChatMessage;
   ExportSourceConnection: Array<Record>;
+  FinishSourceBackupUpload: SourceBackup;
   GenerateChatTitle: GenerateChatTitleResponse;
   GenerateMockData: MockDataGenerationStatus;
   ImportPreview: ImportPreview;
@@ -392,12 +400,20 @@ export type Mutation = {
   Logout: StatusResponse;
   RemoveSourceConnection: StatusResponse;
   RenameSourceConnection: StatusResponse;
+  ResetSourceStatementStats: StatusResponse;
   ResumeSourceSync: SourceSyncJob;
+  RetrySourceTask: SourceTask;
   RunAIDecision: AiDecisionResponse;
+  RunSourceSchedule: SourceTask;
+  SaveSourceSchedule: SourceSchedule;
   SaveSourceSyncProfile: SourceSyncProfile;
   SetSourceConnectionReadOnly: StatusResponse;
+  SetSourceScheduleEnabled: StatusResponse;
+  StartSourceBackupUpload: Scalars['String']['output'];
   StartSourceSync: SourceSyncJob;
+  StartSourceTask: SourceTask;
   StopSourceSync: SourceSyncJob;
+  StopSourceTask: SourceTask;
   TestSourceConnection: StatusResponse;
   UpdateSettings: StatusResponse;
   UpdateSourceObject: StatusResponse;
@@ -408,6 +424,17 @@ export type Mutation = {
 export type MutationAddSourceRowArgs = {
   ref: SourceObjectRefInput;
   values: Array<RecordInput>;
+};
+
+
+export type MutationCancelSourceBackupUploadArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationChangeSourceRoleArgs = {
+  change: SourceRoleChangeInput;
+  connectionId: Scalars['String']['input'];
 };
 
 
@@ -424,9 +451,19 @@ export type MutationCreateSourceObjectFromDefinitionArgs = {
 };
 
 
+export type MutationDeleteSourceBackupArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationDeleteSourceRowArgs = {
   ref: SourceObjectRefInput;
   values: Array<RecordInput>;
+};
+
+
+export type MutationDeleteSourceScheduleArgs = {
+  id: Scalars['String']['input'];
 };
 
 
@@ -440,6 +477,24 @@ export type MutationDeleteSourceSyncProfileArgs = {
 };
 
 
+export type MutationDeleteSourceTaskArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationEnableSourceStatementStatsArgs = {
+  side: SourceSyncSideInput;
+};
+
+
+export type MutationEndSourceServerSessionArgs = {
+  connectionId: Scalars['String']['input'];
+  pid: Scalars['Int']['input'];
+  startedAt: Scalars['String']['input'];
+  terminate: Scalars['Boolean']['input'];
+};
+
+
 export type MutationExecuteConfirmedSqlArgs = {
   operationType: Scalars['String']['input'];
   query: Scalars['String']['input'];
@@ -449,6 +504,11 @@ export type MutationExecuteConfirmedSqlArgs = {
 export type MutationExportSourceConnectionArgs = {
   id: Scalars['String']['input'];
   includeSecrets: Scalars['Boolean']['input'];
+};
+
+
+export type MutationFinishSourceBackupUploadArgs = {
+  id: Scalars['String']['input'];
 };
 
 
@@ -501,13 +561,33 @@ export type MutationRenameSourceConnectionArgs = {
 };
 
 
+export type MutationResetSourceStatementStatsArgs = {
+  side: SourceSyncSideInput;
+};
+
+
 export type MutationResumeSourceSyncArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationRetrySourceTaskArgs = {
   id: Scalars['String']['input'];
 };
 
 
 export type MutationRunAiDecisionArgs = {
   input: AiDecisionInput;
+};
+
+
+export type MutationRunSourceScheduleArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationSaveSourceScheduleArgs = {
+  schedule: SourceScheduleInput;
 };
 
 
@@ -525,6 +605,18 @@ export type MutationSetSourceConnectionReadOnlyArgs = {
 };
 
 
+export type MutationSetSourceScheduleEnabledArgs = {
+  enabled: Scalars['Boolean']['input'];
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationStartSourceBackupUploadArgs = {
+  connectionId: Scalars['String']['input'];
+  name: Scalars['String']['input'];
+};
+
+
 export type MutationStartSourceSyncArgs = {
   confirmation?: InputMaybe<Scalars['String']['input']>;
   from: SourceSyncSideInput;
@@ -533,7 +625,17 @@ export type MutationStartSourceSyncArgs = {
 };
 
 
+export type MutationStartSourceTaskArgs = {
+  task: SourceTaskInput;
+};
+
+
 export type MutationStopSourceSyncArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationStopSourceTaskArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -588,21 +690,31 @@ export type Query = {
   RunSourceQuery: RowsResult;
   SSLStatus?: Maybe<SslStatus>;
   SettingsConfig: SettingsConfig;
+  SourceBackups: Array<SourceBackup>;
   SourceColumns: Array<Column>;
   SourceColumnsBatch: Array<SourceObjectColumns>;
   SourceConnections: Array<SourceConnection>;
   SourceContent?: Maybe<SourceContent>;
+  SourceDatabaseHealth: SourceDatabaseHealth;
+  SourceDatabases: Array<SourceDatabase>;
   SourceFieldConstraints: Array<SourceFieldConstraints>;
   SourceFieldOptions: Array<Scalars['String']['output']>;
   SourceGraph: Array<GraphUnit>;
+  SourceNameSearch: SourceNameSearch;
   SourceObject?: Maybe<SourceObject>;
   SourceObjectCreationMetadata: ObjectCreationMetadata;
   SourceObjects: Array<SourceObject>;
   SourceProfiles: Array<SourceProfile>;
+  SourceQueryPlan: Scalars['String']['output'];
   SourceQuerySuggestions: Array<SourceQuerySuggestion>;
+  SourceRolePlan: Array<SourceRoleStatement>;
+  SourceRoles: Array<SourceRole>;
   SourceRows: RowsResult;
+  SourceSchedules: Array<SourceSchedule>;
+  SourceServerActivity: SourceServerActivity;
   SourceSession?: Maybe<SourceSession>;
   SourceSessionMetadata?: Maybe<SourceSessionMetadata>;
+  SourceStatementStats: SourceStatementStats;
   SourceSyncDifferences: Array<SourceSyncDifference>;
   SourceSyncJob: SourceSyncJob;
   SourceSyncJobs: Array<SourceSyncJob>;
@@ -611,6 +723,8 @@ export type Query = {
   SourceSyncQuery: SourceSyncQueryResult;
   SourceSyncRowDifferences: SourceSyncRowPage;
   SourceSyncTables: Array<SourceSyncTable>;
+  SourceTask: SourceTask;
+  SourceTasks: Array<SourceTask>;
   SourceTypes: Array<SourceType>;
   UpdateInfo: UpdateInfo;
   Version: Scalars['String']['output'];
@@ -656,6 +770,16 @@ export type QuerySourceContentArgs = {
 };
 
 
+export type QuerySourceDatabaseHealthArgs = {
+  side: SourceSyncSideInput;
+};
+
+
+export type QuerySourceDatabasesArgs = {
+  connectionId: Scalars['String']['input'];
+};
+
+
 export type QuerySourceFieldConstraintsArgs = {
   ref: SourceObjectRefInput;
 };
@@ -670,6 +794,13 @@ export type QuerySourceFieldOptionsArgs = {
 
 export type QuerySourceGraphArgs = {
   ref?: InputMaybe<SourceObjectRefInput>;
+};
+
+
+export type QuerySourceNameSearchArgs = {
+  connectionId: Scalars['String']['input'];
+  databases: Array<Scalars['String']['input']>;
+  term: Scalars['String']['input'];
 };
 
 
@@ -689,8 +820,26 @@ export type QuerySourceObjectsArgs = {
 };
 
 
+export type QuerySourceQueryPlanArgs = {
+  analyze: Scalars['Boolean']['input'];
+  query: Scalars['String']['input'];
+  side: SourceSyncSideInput;
+};
+
+
 export type QuerySourceQuerySuggestionsArgs = {
   ref?: InputMaybe<SourceObjectRefInput>;
+};
+
+
+export type QuerySourceRolePlanArgs = {
+  change: SourceRoleChangeInput;
+  connectionId: Scalars['String']['input'];
+};
+
+
+export type QuerySourceRolesArgs = {
+  connectionId: Scalars['String']['input'];
 };
 
 
@@ -700,6 +849,17 @@ export type QuerySourceRowsArgs = {
   ref: SourceObjectRefInput;
   sort?: InputMaybe<Array<SortCondition>>;
   where?: InputMaybe<WhereCondition>;
+};
+
+
+export type QuerySourceServerActivityArgs = {
+  connectionId: Scalars['String']['input'];
+};
+
+
+export type QuerySourceStatementStatsArgs = {
+  order: SourceStatementOrder;
+  side: SourceSyncSideInput;
 };
 
 
@@ -739,6 +899,16 @@ export type QuerySourceSyncRowDifferencesArgs = {
 export type QuerySourceSyncTablesArgs = {
   from: SourceSyncSideInput;
   to: SourceSyncSideInput;
+};
+
+
+export type QuerySourceTaskArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QuerySourceTasksArgs = {
+  kinds?: InputMaybe<Array<SourceTaskKind>>;
 };
 
 export type Record = {
@@ -789,6 +959,11 @@ export enum SortDirection {
   Desc = 'DESC'
 }
 
+export enum SourceAccessLevel {
+  Read = 'READ',
+  Write = 'WRITE'
+}
+
 export enum SourceAction {
   Browse = 'Browse',
   CreateChild = 'CreateChild',
@@ -805,6 +980,19 @@ export enum SourceAction {
   ViewGraph = 'ViewGraph',
   ViewRows = 'ViewRows'
 }
+
+export type SourceBackup = {
+  __typename?: 'SourceBackup';
+  Bytes: Scalars['Float']['output'];
+  CreatedAt: Scalars['String']['output'];
+  Database: Scalars['String']['output'];
+  Id: Scalars['String']['output'];
+  Label: Scalars['String']['output'];
+  Plain: Scalars['Boolean']['output'];
+  Scheduled: Scalars['Boolean']['output'];
+  SchemaOnly: Scalars['Boolean']['output'];
+  Uploaded: Scalars['Boolean']['output'];
+};
 
 export enum SourceCategory {
   Cache = 'Cache',
@@ -887,6 +1075,28 @@ export type SourceContract = {
   Surfaces: Array<SourceSurface>;
 };
 
+export type SourceDatabase = {
+  __typename?: 'SourceDatabase';
+  Bytes?: Maybe<Scalars['Float']['output']>;
+  CanAccess: Scalars['Boolean']['output'];
+  Collate: Scalars['String']['output'];
+  Current: Scalars['Boolean']['output'];
+  Encoding: Scalars['String']['output'];
+  Name: Scalars['String']['output'];
+  Owner: Scalars['String']['output'];
+};
+
+export type SourceDatabaseHealth = {
+  __typename?: 'SourceDatabaseHealth';
+  Bytes: Scalars['Float']['output'];
+  ForeignKeys: Array<SourceForeignKeyIssue>;
+  Indexes: Array<SourceIndexIssue>;
+  Sequences: Array<SourceSequenceIssue>;
+  StatsSince?: Maybe<Scalars['String']['output']>;
+  Tables: Array<SourceTableHealth>;
+  WraparoundPercent: Scalars['Float']['output'];
+};
+
 export type SourceDiscoveryAdvancedDefault = {
   __typename?: 'SourceDiscoveryAdvancedDefault';
   Conditions: Array<SourceDiscoveryMetadataCondition>;
@@ -929,6 +1139,15 @@ export type SourceFieldConstraints = {
   Unique: Scalars['Boolean']['output'];
 };
 
+export type SourceForeignKeyIssue = {
+  __typename?: 'SourceForeignKeyIssue';
+  Columns: Array<Scalars['String']['output']>;
+  Fix: Scalars['String']['output'];
+  Name: Scalars['String']['output'];
+  Schema: Scalars['String']['output'];
+  Table: Scalars['String']['output'];
+};
+
 export enum SourceHostInputMode {
   Hostname = 'Hostname',
   HostnameOrUrl = 'HostnameOrURL',
@@ -939,6 +1158,24 @@ export enum SourceHostInputUrlParser {
   MongoSrv = 'MongoSRV',
   None = 'None',
   Postgres = 'Postgres'
+}
+
+export type SourceIndexIssue = {
+  __typename?: 'SourceIndexIssue';
+  Bytes: Scalars['Float']['output'];
+  Definition: Scalars['String']['output'];
+  Fix: Scalars['String']['output'];
+  Kind: SourceIndexIssueKind;
+  Name: Scalars['String']['output'];
+  Schema: Scalars['String']['output'];
+  Table: Scalars['String']['output'];
+  Twin: Scalars['String']['output'];
+};
+
+export enum SourceIndexIssueKind {
+  Duplicate = 'DUPLICATE',
+  Invalid = 'INVALID',
+  Unused = 'UNUSED'
 }
 
 export type SourceLoginInput = {
@@ -953,6 +1190,12 @@ export type SourceLoginResponse = {
   ConnectionId?: Maybe<Scalars['String']['output']>;
   Status: Scalars['Boolean']['output'];
 };
+
+export enum SourceMaintenanceAction {
+  Analyze = 'ANALYZE',
+  Reindex = 'REINDEX',
+  Vacuum = 'VACUUM'
+}
 
 export enum SourceMetadataFidelity {
   Driver = 'Driver',
@@ -985,6 +1228,22 @@ export enum SourceModel {
   Relational = 'Relational',
   Search = 'Search'
 }
+
+export type SourceNameMatch = {
+  __typename?: 'SourceNameMatch';
+  Database: Scalars['String']['output'];
+  Kind: Scalars['String']['output'];
+  Name: Scalars['String']['output'];
+  Schema: Scalars['String']['output'];
+  Table: Scalars['String']['output'];
+  Type: Scalars['String']['output'];
+};
+
+export type SourceNameSearch = {
+  __typename?: 'SourceNameSearch';
+  Errors: Array<Scalars['String']['output']>;
+  Matches: Array<SourceNameMatch>;
+};
 
 export type SourceObject = {
   __typename?: 'SourceObject';
@@ -1099,6 +1358,44 @@ export type SourceQueryTraits = {
   SupportsSqlImport: Scalars['Boolean']['output'];
   SupportsStreaming: Scalars['Boolean']['output'];
   SupportsSync: Scalars['Boolean']['output'];
+  SupportsTools: Scalars['Boolean']['output'];
+};
+
+export type SourceRole = {
+  __typename?: 'SourceRole';
+  ConnectionLimit: Scalars['Int']['output'];
+  CreateDatabase: Scalars['Boolean']['output'];
+  CreateRole: Scalars['Boolean']['output'];
+  Current: Scalars['Boolean']['output'];
+  Login: Scalars['Boolean']['output'];
+  MemberOf: Array<Scalars['String']['output']>;
+  Name: Scalars['String']['output'];
+  OwnsDatabases: Array<Scalars['String']['output']>;
+  Replication: Scalars['Boolean']['output'];
+  Superuser: Scalars['Boolean']['output'];
+  ValidUntil?: Maybe<Scalars['String']['output']>;
+};
+
+export enum SourceRoleAction {
+  Create = 'CREATE',
+  Drop = 'DROP',
+  Grant = 'GRANT',
+  Password = 'PASSWORD',
+  Revoke = 'REVOKE'
+}
+
+export type SourceRoleChangeInput = {
+  Access?: InputMaybe<SourceAccessLevel>;
+  Action: SourceRoleAction;
+  Databases?: InputMaybe<Array<Scalars['String']['input']>>;
+  Password?: InputMaybe<Scalars['String']['input']>;
+  Role: Scalars['String']['input'];
+};
+
+export type SourceRoleStatement = {
+  __typename?: 'SourceRoleStatement';
+  Database: Scalars['String']['output'];
+  SQL: Scalars['String']['output'];
 };
 
 export type SourceSslMode = {
@@ -1107,10 +1404,99 @@ export type SourceSslMode = {
   value: Scalars['String']['output'];
 };
 
+export type SourceSchedule = {
+  __typename?: 'SourceSchedule';
+  Clock: Scalars['String']['output'];
+  Databases: Array<Scalars['String']['output']>;
+  Enabled: Scalars['Boolean']['output'];
+  Every: Scalars['Int']['output'];
+  Id: Scalars['String']['output'];
+  KeepLast: Scalars['Int']['output'];
+  Kind: SourceTaskKind;
+  LastError: Scalars['String']['output'];
+  LastRun?: Maybe<Scalars['String']['output']>;
+  LastTaskId: Scalars['String']['output'];
+  Name: Scalars['String']['output'];
+  NextRun: Scalars['String']['output'];
+  Source: Scalars['String']['output'];
+  Target: Scalars['String']['output'];
+  Unit: SourceScheduleUnit;
+  Weekday: Scalars['Int']['output'];
+  Zone: Scalars['String']['output'];
+};
+
+export type SourceScheduleInput = {
+  Clock?: InputMaybe<Scalars['String']['input']>;
+  Every?: InputMaybe<Scalars['Int']['input']>;
+  Id?: InputMaybe<Scalars['String']['input']>;
+  KeepLast?: InputMaybe<Scalars['Int']['input']>;
+  Name: Scalars['String']['input'];
+  Task: SourceTaskInput;
+  Unit: SourceScheduleUnit;
+  Weekday?: InputMaybe<Scalars['Int']['input']>;
+  Zone?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum SourceScheduleUnit {
+  Day = 'DAY',
+  Hours = 'HOURS',
+  Week = 'WEEK'
+}
+
 export enum SourceSchemaFidelity {
   Exact = 'Exact',
   Sampled = 'Sampled'
 }
+
+export enum SourceScriptMode {
+  DryRun = 'DRY_RUN',
+  Separate = 'SEPARATE',
+  Transaction = 'TRANSACTION'
+}
+
+export type SourceScriptResult = {
+  __typename?: 'SourceScriptResult';
+  Columns: Array<Scalars['String']['output']>;
+  Command: Scalars['String']['output'];
+  Rows: Array<Array<Maybe<Scalars['String']['output']>>>;
+  Truncated: Scalars['Boolean']['output'];
+};
+
+export type SourceSequenceIssue = {
+  __typename?: 'SourceSequenceIssue';
+  Last: Scalars['String']['output'];
+  Max: Scalars['String']['output'];
+  Name: Scalars['String']['output'];
+  Percent: Scalars['Float']['output'];
+  Schema: Scalars['String']['output'];
+};
+
+export type SourceServerActivity = {
+  __typename?: 'SourceServerActivity';
+  CacheHitRatio: Scalars['Float']['output'];
+  Connections: Scalars['Int']['output'];
+  Limited: Scalars['Boolean']['output'];
+  MaxConnections: Scalars['Int']['output'];
+  Sessions: Array<SourceServerSession>;
+  StartedAt: Scalars['String']['output'];
+  Version: Scalars['String']['output'];
+};
+
+export type SourceServerSession = {
+  __typename?: 'SourceServerSession';
+  Application: Scalars['String']['output'];
+  BlockedBy: Array<Scalars['Int']['output']>;
+  Client: Scalars['String']['output'];
+  Database: Scalars['String']['output'];
+  Own: Scalars['Boolean']['output'];
+  Pid: Scalars['Int']['output'];
+  Query: Scalars['String']['output'];
+  Seconds: Scalars['Float']['output'];
+  StartedAt: Scalars['String']['output'];
+  State: Scalars['String']['output'];
+  User: Scalars['String']['output'];
+  Wait: Scalars['String']['output'];
+};
 
 export type SourceSession = {
   __typename?: 'SourceSession';
@@ -1126,6 +1512,32 @@ export type SourceSessionMetadata = {
   QueryLanguages: Array<Scalars['String']['output']>;
   SourceType: Scalars['String']['output'];
   TypeDefinitions: Array<TypeDefinition>;
+};
+
+export type SourceStatement = {
+  __typename?: 'SourceStatement';
+  CacheHitRatio: Scalars['Float']['output'];
+  Calls: Scalars['Float']['output'];
+  MaxMillis: Scalars['Float']['output'];
+  MeanMillis: Scalars['Float']['output'];
+  Query: Scalars['String']['output'];
+  Rows: Scalars['Float']['output'];
+  Share: Scalars['Float']['output'];
+  TotalMillis: Scalars['Float']['output'];
+  User: Scalars['String']['output'];
+};
+
+export enum SourceStatementOrder {
+  Calls = 'CALLS',
+  MeanTime = 'MEAN_TIME',
+  TotalTime = 'TOTAL_TIME'
+}
+
+export type SourceStatementStats = {
+  __typename?: 'SourceStatementStats';
+  Installed: Scalars['Boolean']['output'];
+  Loaded: Scalars['Boolean']['output'];
+  Statements: Array<SourceStatement>;
 };
 
 export enum SourceSurface {
@@ -1368,6 +1780,120 @@ export enum SourceSyncTriggerPolicy {
   Skip = 'SKIP'
 }
 
+export type SourceTableHealth = {
+  __typename?: 'SourceTableHealth';
+  Bytes: Scalars['Float']['output'];
+  DeadRows: Scalars['Float']['output'];
+  IndexBytes: Scalars['Float']['output'];
+  LastAnalyze?: Maybe<Scalars['String']['output']>;
+  LastVacuum?: Maybe<Scalars['String']['output']>;
+  Name: Scalars['String']['output'];
+  NeedsVacuum: Scalars['Boolean']['output'];
+  Rows: Scalars['Float']['output'];
+  Schema: Scalars['String']['output'];
+};
+
+export type SourceTask = {
+  __typename?: 'SourceTask';
+  CreatedAt: Scalars['String']['output'];
+  Detail: Scalars['String']['output'];
+  Error: Scalars['String']['output'];
+  Id: Scalars['String']['output'];
+  Kind: SourceTaskKind;
+  Scheduled: Scalars['Boolean']['output'];
+  Source: Scalars['String']['output'];
+  Status: SourceTaskStatus;
+  Steps: Array<SourceTaskStep>;
+  Target: Scalars['String']['output'];
+  UpdatedAt: Scalars['String']['output'];
+};
+
+export type SourceTaskCounts = {
+  __typename?: 'SourceTaskCounts';
+  Deleted: Scalars['Float']['output'];
+  Extra: Scalars['Float']['output'];
+  Inserted: Scalars['Float']['output'];
+  Structure: Scalars['Int']['output'];
+  ToInsert: Scalars['Float']['output'];
+  ToUpdate: Scalars['Float']['output'];
+  Updated: Scalars['Float']['output'];
+};
+
+export type SourceTaskInput = {
+  Action?: InputMaybe<SourceMaintenanceAction>;
+  All?: InputMaybe<Scalars['Boolean']['input']>;
+  BackupId?: InputMaybe<Scalars['String']['input']>;
+  Confirmation?: InputMaybe<Scalars['String']['input']>;
+  ConnectionId?: InputMaybe<Scalars['String']['input']>;
+  Data?: InputMaybe<SourceSyncOptionsInput>;
+  Exact?: InputMaybe<Scalars['Boolean']['input']>;
+  Items: Array<SourceTaskItemInput>;
+  KeepOwners?: InputMaybe<Scalars['Boolean']['input']>;
+  Kind: SourceTaskKind;
+  Mode?: InputMaybe<SourceScriptMode>;
+  Plain?: InputMaybe<Scalars['Boolean']['input']>;
+  Schema?: InputMaybe<Scalars['String']['input']>;
+  SchemaOnly?: InputMaybe<Scalars['Boolean']['input']>;
+  Script?: InputMaybe<Scalars['String']['input']>;
+  StopOnError?: InputMaybe<Scalars['Boolean']['input']>;
+  Structure?: InputMaybe<Scalars['Boolean']['input']>;
+  Table?: InputMaybe<Scalars['String']['input']>;
+  TargetConnectionId?: InputMaybe<Scalars['String']['input']>;
+  Term?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type SourceTaskItemInput = {
+  ConnectionId: Scalars['String']['input'];
+  Create?: InputMaybe<Scalars['Boolean']['input']>;
+  Database: Scalars['String']['input'];
+  Target?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum SourceTaskKind {
+  Backup = 'BACKUP',
+  Clone = 'CLONE',
+  Maintain = 'MAINTAIN',
+  Restore = 'RESTORE',
+  Script = 'SCRIPT',
+  Search = 'SEARCH',
+  Sync = 'SYNC'
+}
+
+export enum SourceTaskStatus {
+  Done = 'DONE',
+  Failed = 'FAILED',
+  Running = 'RUNNING',
+  Stopped = 'STOPPED'
+}
+
+export type SourceTaskStep = {
+  __typename?: 'SourceTaskStep';
+  BackupId: Scalars['String']['output'];
+  Bytes: Scalars['Float']['output'];
+  Code: Scalars['String']['output'];
+  Counts?: Maybe<SourceTaskCounts>;
+  Create: Scalars['Boolean']['output'];
+  Database: Scalars['String']['output'];
+  Error: Scalars['String']['output'];
+  Label: Scalars['String']['output'];
+  Notes: Array<Scalars['String']['output']>;
+  Results: Array<SourceScriptResult>;
+  Search?: Maybe<SourceValueSearch>;
+  State: SourceTaskStepState;
+  SyncJobId: Scalars['String']['output'];
+  Target: Scalars['String']['output'];
+};
+
+export enum SourceTaskStepState {
+  Done = 'DONE',
+  Failed = 'FAILED',
+  Pending = 'PENDING',
+  Running = 'RUNNING',
+  Skipped = 'SKIPPED',
+  Stopped = 'STOPPED',
+  Warning = 'WARNING'
+}
+
 export type SourceTraits = {
   __typename?: 'SourceTraits';
   Connection: SourceConnectionTraits;
@@ -1389,6 +1915,21 @@ export type SourceType = {
   Label: Scalars['String']['output'];
   SSLModes: Array<SourceSslMode>;
   Traits: SourceTraits;
+};
+
+export type SourceValueMatch = {
+  __typename?: 'SourceValueMatch';
+  Column: Scalars['String']['output'];
+  Rows: Array<Scalars['String']['output']>;
+  Schema: Scalars['String']['output'];
+  Table: Scalars['String']['output'];
+};
+
+export type SourceValueSearch = {
+  __typename?: 'SourceValueSearch';
+  Matches: Array<SourceValueMatch>;
+  Skipped: Array<Scalars['String']['output']>;
+  Tables: Scalars['Int']['output'];
 };
 
 export enum SourceView {

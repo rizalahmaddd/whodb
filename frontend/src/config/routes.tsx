@@ -46,6 +46,16 @@ const SettingsPage = __WHODB_EDITION__ === "ce"
     ? lazy(() => import("../pages/settings/settings").then(m => ({ default: m.SettingsPage })))
     : null;
 const SyncPage = lazy(() => import("../pages/sync/sync").then(m => ({ default: m.SyncPage })));
+const ToolsPage = lazy(() => import("../pages/tools/overview").then(m => ({ default: m.ToolsPage })));
+const BackupPage = lazy(() => import("../pages/tools/backup").then(m => ({ default: m.BackupPage })));
+const ClonePage = lazy(() => import("../pages/tools/clone").then(m => ({ default: m.ClonePage })));
+const ActivityPage = lazy(() => import("../pages/tools/activity").then(m => ({ default: m.ActivityPage })));
+const HealthPage = lazy(() => import("../pages/tools/health").then(m => ({ default: m.HealthPage })));
+const QueriesPage = lazy(() => import("../pages/tools/queries").then(m => ({ default: m.QueriesPage })));
+const UsersPage = lazy(() => import("../pages/tools/users").then(m => ({ default: m.UsersPage })));
+const SearchPage = lazy(() => import("../pages/tools/search").then(m => ({ default: m.SearchPage })));
+const ScriptPage = lazy(() => import("../pages/tools/script").then(m => ({ default: m.ScriptPage })));
+const SchedulesPage = lazy(() => import("../pages/tools/schedules").then(m => ({ default: m.SchedulesPage })));
 const ContactUsPage = lazy(() => import("../pages/contact-us/contact-us").then(m => ({ default: m.ContactUsPage })));
 const ChatRouteComponent: FC = () => {
     const Agent = getComponent('sql-agent');
@@ -128,6 +138,18 @@ export const InternalRoutes = {
         name: "Sync",
         path: "/sync",
         component: <LazyRoute component={SyncPage} />,
+    },
+    Tools: {
+        Overview: { name: "Tools", path: "/tools", component: <LazyRoute component={ToolsPage} /> },
+        backup: { name: "Backup", path: "/tools/backup", component: <LazyRoute component={BackupPage} /> },
+        clone: { name: "Clone", path: "/tools/clone", component: <LazyRoute component={ClonePage} /> },
+        activity: { name: "Activity", path: "/tools/activity", component: <LazyRoute component={ActivityPage} /> },
+        health: { name: "Health", path: "/tools/health", component: <LazyRoute component={HealthPage} /> },
+        queries: { name: "Queries", path: "/tools/slow-queries", component: <LazyRoute component={QueriesPage} /> },
+        users: { name: "Users", path: "/tools/users", component: <LazyRoute component={UsersPage} /> },
+        search: { name: "Search", path: "/tools/search", component: <LazyRoute component={SearchPage} /> },
+        script: { name: "Script", path: "/tools/run-sql", component: <LazyRoute component={ScriptPage} /> },
+        schedules: { name: "Schedules", path: "/tools/schedules", component: <LazyRoute component={SchedulesPage} /> },
     },
     Chat: {
         name: "Chat",

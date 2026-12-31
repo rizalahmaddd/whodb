@@ -23,6 +23,7 @@ query SourceTypes {
         supportsSqlImport: SupportsSqlImport
         supportsReadOnlyExecution: SupportsReadOnlyExecution
         supportsSync: SupportsSync
+        supportsTools: SupportsTools
         explainMode: ExplainMode
         sequentialPaginationOnly: SequentialPaginationOnly
       }

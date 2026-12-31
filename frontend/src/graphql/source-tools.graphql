@@ -1,0 +1,141 @@
+
+query SourceDatabases($connectionId: String!) {
+    SourceDatabases(connectionId: $connectionId) { Name Owner Bytes Encoding Collate Current CanAccess }
+}
+
+query SourceServerActivity($connectionId: String!) {
+    SourceServerActivity(connectionId: $connectionId) {
+        Version StartedAt Connections MaxConnections CacheHitRatio Limited
+        Sessions { Pid StartedAt User Database Application Client State Wait Query Seconds BlockedBy Own }
+    }
+}
+
+mutation EndSourceServerSession($connectionId: String!, $pid: Int!, $startedAt: String!, $terminate: Boolean!) {
+    EndSourceServerSession(connectionId: $connectionId, pid: $pid, startedAt: $startedAt, terminate: $terminate) { Status }
+}
+
+query SourceDatabaseHealth($side: SourceSyncSideInput!) {
+    SourceDatabaseHealth(side: $side) {
+        Bytes WraparoundPercent StatsSince
+        Tables { Schema Name Rows Bytes IndexBytes DeadRows LastVacuum LastAnalyze NeedsVacuum }
+        Indexes { Schema Table Name Bytes Kind Twin Definition Fix }
+        ForeignKeys { Schema Table Name Columns Fix }
+        Sequences { Schema Name Last Max Percent }
+    }
+}
+
+query SourceStatementStats($side: SourceSyncSideInput!, $order: SourceStatementOrder!) {
+    SourceStatementStats(side: $side, order: $order) {
+        Installed Loaded
+        Statements { Query User Calls TotalMillis MeanMillis MaxMillis Rows Share CacheHitRatio }
+    }
+}
+
+mutation EnableSourceStatementStats($side: SourceSyncSideInput!) {
+    EnableSourceStatementStats(side: $side) { Status }
+}
+
+mutation ResetSourceStatementStats($side: SourceSyncSideInput!) {
+    ResetSourceStatementStats(side: $side) { Status }
+}
+
+query SourceQueryPlan($side: SourceSyncSideInput!, $query: String!, $analyze: Boolean!) {
+    SourceQueryPlan(side: $side, query: $query, analyze: $analyze)
+}
+
+query SourceRoles($connectionId: String!) {
+    SourceRoles(connectionId: $connectionId) {
+        Name Login Superuser CreateDatabase CreateRole Replication ConnectionLimit ValidUntil MemberOf OwnsDatabases Current
+    }
+}
+
+query SourceRolePlan($connectionId: String!, $change: SourceRoleChangeInput!) {
+    SourceRolePlan(connectionId: $connectionId, change: $change) { Database SQL }
+}
+
+mutation ChangeSourceRole($connectionId: String!, $change: SourceRoleChangeInput!) {
+    ChangeSourceRole(connectionId: $connectionId, change: $change) { Status }
+}
+
+query SourceNameSearch($connectionId: String!, $databases: [String!]!, $term: String!) {
+    SourceNameSearch(connectionId: $connectionId, databases: $databases, term: $term) {
+        Matches { Database Kind Schema Table Name Type }
+        Errors
+    }
+}
+
+fragment SourceTaskFields on SourceTask {
+    Id Kind Status Error Source Target Detail Scheduled CreatedAt UpdatedAt
+    Steps {
+        Label Database Target Create State Code Error Notes Bytes BackupId SyncJobId
+        Counts { Structure ToInsert ToUpdate Extra Inserted Updated Deleted }
+        Results { Command Columns Rows Truncated }
+        Search { Tables Skipped Matches { Schema Table Column Rows } }
+    }
+}
+
+query SourceTask($id: String!) {
+    SourceTask(id: $id) { ...SourceTaskFields }
+}
+
+query SourceTasks($kinds: [SourceTaskKind!]) {
+    SourceTasks(kinds: $kinds) { Id Kind Status Error Source Target Detail Scheduled CreatedAt }
+}
+
+mutation StartSourceTask($task: SourceTaskInput!) {
+    StartSourceTask(task: $task) { Id }
+}
+
+mutation StopSourceTask($id: String!) {
+    StopSourceTask(id: $id) { Id }
+}
+
+mutation RetrySourceTask($id: String!) {
+    RetrySourceTask(id: $id) { Id }
+}
+
+mutation DeleteSourceTask($id: String!) {
+    DeleteSourceTask(id: $id) { Status }
+}
+
+query SourceBackups {
+    SourceBackups { Id Label Database Bytes Plain SchemaOnly Uploaded Scheduled CreatedAt }
+}
+
+mutation DeleteSourceBackup($id: String!) {
+    DeleteSourceBackup(id: $id) { Status }
+}
+
+mutation StartSourceBackupUpload($connectionId: String!, $name: String!) {
+    StartSourceBackupUpload(connectionId: $connectionId, name: $name)
+}
+
+mutation FinishSourceBackupUpload($id: String!) {
+    FinishSourceBackupUpload(id: $id) { Id }
+}
+
+mutation CancelSourceBackupUpload($id: String!) {
+    CancelSourceBackupUpload(id: $id) { Status }
+}
+
+query SourceSchedules {
+    SourceSchedules {
+        Id Name Kind Source Target Databases KeepLast Unit Every Clock Weekday Zone Enabled NextRun LastRun LastTaskId LastError
+    }
+}
+
+mutation SaveSourceSchedule($schedule: SourceScheduleInput!) {
+    SaveSourceSchedule(schedule: $schedule) { Id }
+}
+
+mutation SetSourceScheduleEnabled($id: String!, $enabled: Boolean!) {
+    SetSourceScheduleEnabled(id: $id, enabled: $enabled) { Status }
+}
+
+mutation RunSourceSchedule($id: String!) {
+    RunSourceSchedule(id: $id) { Id }
+}
+
+mutation DeleteSourceSchedule($id: String!) {
+    DeleteSourceSchedule(id: $id) { Status }
+}

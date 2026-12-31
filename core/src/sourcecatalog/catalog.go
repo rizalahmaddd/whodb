@@ -77,7 +77,7 @@ var (
 var familySpecs = map[string]FamilySpec{
 	connectorPostgres: {
 		Category:       source.CategoryDatabase,
-		Traits:         withSync(withExecutionTraits(postgresTraits(source.HostInputModeHostnameOrURL, source.HostInputURLParserPostgres), true, true)),
+		Traits:         withSyncAndTools(withExecutionTraits(postgresTraits(source.HostInputModeHostnameOrURL, source.HostInputURLParserPostgres), true, true)),
 		Model:          source.ModelRelational,
 		Surfaces:       []source.Surface{source.SurfaceBrowser, source.SurfaceQuery, source.SurfaceChat, source.SurfaceGraph},
 		BrowsePath:     []source.ObjectKind{objectKindDatabase, objectKindSchema, objectKindTable},
@@ -904,8 +904,9 @@ func postgresTraits(hostInputMode source.HostInputMode, urlParser source.HostInp
 	)
 }
 
-func withSync(traits source.TypeTraits) source.TypeTraits {
+func withSyncAndTools(traits source.TypeTraits) source.TypeTraits {
 	traits.Query.SupportsSync = true
+	traits.Query.SupportsTools = true
 	return traits
 }
 

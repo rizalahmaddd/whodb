@@ -1,6 +1,11 @@
 en_US:
   title: Sync databases
   description: "Compare two databases, then copy structure or data from the source to the target. Nothing is written until you confirm it."
+  scope: What to sync
+  scopeOne: One database
+  scopeAll: All databases
+  scopeAllSameConnection: Choose two different connections.
+  chooseConnections: Choose a connection on both sides to start.
   source: Source
   target: Target
   swap: Swap source and target

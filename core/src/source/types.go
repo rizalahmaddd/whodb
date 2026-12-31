@@ -361,7 +361,10 @@ type QueryTraits struct {
 	// SupportsSync reports whether structure and data can be compared with and
 	// written to another database of the same type.
 	SupportsSync bool
-	ExplainMode  QueryExplainMode
+	// SupportsTools reports whether backups, monitoring, maintenance, and the
+	// other server tools work with this type.
+	SupportsTools bool
+	ExplainMode   QueryExplainMode
 	// SequentialPaginationOnly reports whether row pagination is restricted to
 	// sequential Next/Prev navigation. Sources using keyset/cursor-based
 	// pagination internally (e.g. because their backend rejects OFFSET) set

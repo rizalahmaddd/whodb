@@ -138,6 +138,9 @@ export interface SourceQueryTraitsDescriptor {
 	supportsSync: NonNullable<
 		SourceTypesQuery["SourceTypes"][number]["traits"]
 	>["query"]["supportsSync"];
+	supportsTools: NonNullable<
+		SourceTypesQuery["SourceTypes"][number]["traits"]
+	>["query"]["supportsTools"];
 	explainMode: NonNullable<
 		SourceTypesQuery["SourceTypes"][number]["traits"]
 	>["query"]["explainMode"];

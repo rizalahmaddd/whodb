@@ -15,7 +15,6 @@ en_US:
   renameFailed: "Couldn't rename this profile: {error}"
   searchDatabase: Search Database...
   schema: Schema
-  sync: Sync
   lockReadOnly: Lock as read-only
   unlockReadOnly: Unlock for writing
   lockedReadOnly: This connection now refuses every write.

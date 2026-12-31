@@ -23,6 +23,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": true,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "ExplainPipeline",
         "SequentialPaginationOnly": false
       },
@@ -208,6 +209,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": true,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "Explain",
         "SequentialPaginationOnly": false
       },
@@ -414,6 +416,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -615,6 +618,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -768,6 +772,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": true,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "Explain",
         "SequentialPaginationOnly": false
       },
@@ -893,6 +898,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -1058,6 +1064,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -1189,6 +1196,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -1402,6 +1410,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": true,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "Explain",
         "SequentialPaginationOnly": false
       },
@@ -1629,6 +1638,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -1754,6 +1764,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -1967,6 +1978,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": true,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "Explain",
         "SequentialPaginationOnly": false
       },
@@ -2194,6 +2206,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -2325,6 +2338,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": true,
         "SupportsSync": true,
+        "SupportsTools": true,
         "ExplainMode": "ExplainAnalyze",
         "SequentialPaginationOnly": false
       },
@@ -2541,6 +2555,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "Explain",
         "SequentialPaginationOnly": false
       },
@@ -2688,6 +2703,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -2841,6 +2857,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": true,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "Explain",
         "SequentialPaginationOnly": false
       },
@@ -2935,6 +2952,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": true,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "Explain",
         "SequentialPaginationOnly": false
       },
@@ -3153,6 +3171,7 @@
         "SupportsSqlImport": false,
         "SupportsReadOnlyExecution": false,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "None",
         "SequentialPaginationOnly": false
       },
@@ -3309,6 +3328,7 @@
         "SupportsSqlImport": true,
         "SupportsReadOnlyExecution": true,
         "SupportsSync": false,
+        "SupportsTools": false,
         "ExplainMode": "Explain",
         "SequentialPaginationOnly": false
       },

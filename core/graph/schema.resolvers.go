@@ -180,6 +180,86 @@ func (r *mutationResolver) DeleteSourceSyncProfile(ctx context.Context, id strin
 	return deleteSourceSyncProfile(ctx, id)
 }
 
+// EndSourceServerSession is the resolver for the EndSourceServerSession field.
+func (r *mutationResolver) EndSourceServerSession(ctx context.Context, connectionID string, pid int, startedAt string, terminate bool) (*model.StatusResponse, error) {
+	return endSourceServerSession(ctx, connectionID, pid, startedAt, terminate)
+}
+
+// EnableSourceStatementStats is the resolver for the EnableSourceStatementStats field.
+func (r *mutationResolver) EnableSourceStatementStats(ctx context.Context, side model.SourceSyncSideInput) (*model.StatusResponse, error) {
+	return enableSourceStatementStats(ctx, side)
+}
+
+// ResetSourceStatementStats is the resolver for the ResetSourceStatementStats field.
+func (r *mutationResolver) ResetSourceStatementStats(ctx context.Context, side model.SourceSyncSideInput) (*model.StatusResponse, error) {
+	return resetSourceStatementStats(ctx, side)
+}
+
+// ChangeSourceRole is the resolver for the ChangeSourceRole field.
+func (r *mutationResolver) ChangeSourceRole(ctx context.Context, connectionID string, change model.SourceRoleChangeInput) (*model.StatusResponse, error) {
+	return changeSourceRole(ctx, connectionID, &change)
+}
+
+// StartSourceTask is the resolver for the StartSourceTask field.
+func (r *mutationResolver) StartSourceTask(ctx context.Context, task model.SourceTaskInput) (*model.SourceTask, error) {
+	return startSourceTask(ctx, &task)
+}
+
+// StopSourceTask is the resolver for the StopSourceTask field.
+func (r *mutationResolver) StopSourceTask(ctx context.Context, id string) (*model.SourceTask, error) {
+	return stopSourceTask(ctx, id)
+}
+
+// RetrySourceTask is the resolver for the RetrySourceTask field.
+func (r *mutationResolver) RetrySourceTask(ctx context.Context, id string) (*model.SourceTask, error) {
+	return retrySourceTask(ctx, id)
+}
+
+// DeleteSourceTask is the resolver for the DeleteSourceTask field.
+func (r *mutationResolver) DeleteSourceTask(ctx context.Context, id string) (*model.StatusResponse, error) {
+	return deleteSourceTask(ctx, id)
+}
+
+// DeleteSourceBackup is the resolver for the DeleteSourceBackup field.
+func (r *mutationResolver) DeleteSourceBackup(ctx context.Context, id string) (*model.StatusResponse, error) {
+	return deleteSourceBackup(ctx, id)
+}
+
+// StartSourceBackupUpload is the resolver for the StartSourceBackupUpload field.
+func (r *mutationResolver) StartSourceBackupUpload(ctx context.Context, connectionID string, name string) (string, error) {
+	return startSourceBackupUpload(ctx, connectionID, name)
+}
+
+// FinishSourceBackupUpload is the resolver for the FinishSourceBackupUpload field.
+func (r *mutationResolver) FinishSourceBackupUpload(ctx context.Context, id string) (*model.SourceBackup, error) {
+	return finishSourceBackupUpload(ctx, id)
+}
+
+// CancelSourceBackupUpload is the resolver for the CancelSourceBackupUpload field.
+func (r *mutationResolver) CancelSourceBackupUpload(ctx context.Context, id string) (*model.StatusResponse, error) {
+	return cancelSourceBackupUpload(ctx, id)
+}
+
+// SaveSourceSchedule is the resolver for the SaveSourceSchedule field.
+func (r *mutationResolver) SaveSourceSchedule(ctx context.Context, schedule model.SourceScheduleInput) (*model.SourceSchedule, error) {
+	return saveSourceSchedule(ctx, &schedule)
+}
+
+// SetSourceScheduleEnabled is the resolver for the SetSourceScheduleEnabled field.
+func (r *mutationResolver) SetSourceScheduleEnabled(ctx context.Context, id string, enabled bool) (*model.StatusResponse, error) {
+	return setSourceScheduleEnabled(ctx, id, enabled)
+}
+
+// RunSourceSchedule is the resolver for the RunSourceSchedule field.
+func (r *mutationResolver) RunSourceSchedule(ctx context.Context, id string) (*model.SourceTask, error) {
+	return runSourceSchedule(ctx, id)
+}
+
+// DeleteSourceSchedule is the resolver for the DeleteSourceSchedule field.
+func (r *mutationResolver) DeleteSourceSchedule(ctx context.Context, id string) (*model.StatusResponse, error) {
+	return deleteSourceSchedule(ctx, id)
+}
+
 // RemoveSourceConnection is the resolver for the RemoveSourceConnection field.
 func (r *mutationResolver) RemoveSourceConnection(ctx context.Context, id string) (*model.StatusResponse, error) {
 	if err := auth.RemoveConnection(ctx, id); err != nil {
@@ -669,6 +749,66 @@ func (r *queryResolver) SourceSyncJob(ctx context.Context, id string) (*model.So
 // SourceSyncRowDifferences is the resolver for the SourceSyncRowDifferences field.
 func (r *queryResolver) SourceSyncRowDifferences(ctx context.Context, id string, table int, after *string) (*model.SourceSyncRowPage, error) {
 	return sourceSyncRowDifferences(ctx, id, table, after)
+}
+
+// SourceDatabases is the resolver for the SourceDatabases field.
+func (r *queryResolver) SourceDatabases(ctx context.Context, connectionID string) ([]*model.SourceDatabase, error) {
+	return sourceDatabases(ctx, connectionID)
+}
+
+// SourceServerActivity is the resolver for the SourceServerActivity field.
+func (r *queryResolver) SourceServerActivity(ctx context.Context, connectionID string) (*model.SourceServerActivity, error) {
+	return sourceServerActivity(ctx, connectionID)
+}
+
+// SourceDatabaseHealth is the resolver for the SourceDatabaseHealth field.
+func (r *queryResolver) SourceDatabaseHealth(ctx context.Context, side model.SourceSyncSideInput) (*model.SourceDatabaseHealth, error) {
+	return sourceDatabaseHealth(ctx, side)
+}
+
+// SourceStatementStats is the resolver for the SourceStatementStats field.
+func (r *queryResolver) SourceStatementStats(ctx context.Context, side model.SourceSyncSideInput, order model.SourceStatementOrder) (*model.SourceStatementStats, error) {
+	return sourceStatementStats(ctx, side, order)
+}
+
+// SourceQueryPlan is the resolver for the SourceQueryPlan field.
+func (r *queryResolver) SourceQueryPlan(ctx context.Context, side model.SourceSyncSideInput, query string, analyze bool) (string, error) {
+	return sourceQueryPlan(ctx, side, query, analyze)
+}
+
+// SourceRoles is the resolver for the SourceRoles field.
+func (r *queryResolver) SourceRoles(ctx context.Context, connectionID string) ([]*model.SourceRole, error) {
+	return sourceRoles(ctx, connectionID)
+}
+
+// SourceRolePlan is the resolver for the SourceRolePlan field.
+func (r *queryResolver) SourceRolePlan(ctx context.Context, connectionID string, change model.SourceRoleChangeInput) ([]*model.SourceRoleStatement, error) {
+	return sourceRolePlan(ctx, connectionID, &change)
+}
+
+// SourceNameSearch is the resolver for the SourceNameSearch field.
+func (r *queryResolver) SourceNameSearch(ctx context.Context, connectionID string, databases []string, term string) (*model.SourceNameSearch, error) {
+	return sourceNameSearch(ctx, connectionID, databases, term)
+}
+
+// SourceTasks is the resolver for the SourceTasks field.
+func (r *queryResolver) SourceTasks(ctx context.Context, kinds []model.SourceTaskKind) ([]*model.SourceTask, error) {
+	return sourceTasks(ctx, kinds)
+}
+
+// SourceTask is the resolver for the SourceTask field.
+func (r *queryResolver) SourceTask(ctx context.Context, id string) (*model.SourceTask, error) {
+	return sourceTask(ctx, id)
+}
+
+// SourceBackups is the resolver for the SourceBackups field.
+func (r *queryResolver) SourceBackups(ctx context.Context) ([]*model.SourceBackup, error) {
+	return sourceBackups(ctx)
+}
+
+// SourceSchedules is the resolver for the SourceSchedules field.
+func (r *queryResolver) SourceSchedules(ctx context.Context) ([]*model.SourceSchedule, error) {
+	return sourceSchedules(ctx)
 }
 
 // SourceSyncQuery is the resolver for the SourceSyncQuery field.

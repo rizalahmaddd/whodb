@@ -29,6 +29,7 @@ import (
 
 	"github.com/clidey/whodb/core/src"
 	"github.com/clidey/whodb/core/src/dbsync"
+	"github.com/clidey/whodb/core/src/dbtools"
 	"github.com/clidey/whodb/core/src/engine"
 	"github.com/clidey/whodb/core/src/importer"
 	"github.com/clidey/whodb/core/src/log"
@@ -508,6 +509,16 @@ func (s *DatabaseSession) SyncDriver() (dbsync.Driver, *engine.PluginConfig, boo
 		return nil, nil, false
 	}
 	driver, ok := s.plugin.PluginFunctions.(dbsync.Driver)
+	return driver, engine.NewPluginConfig(s.engineCredentials(nil)), ok
+}
+
+// ToolsDriver returns what is needed to run server tools on this database, if
+// the source type supports them.
+func (s *DatabaseSession) ToolsDriver() (dbtools.Driver, *engine.PluginConfig, bool) {
+	if !s.spec.Traits.Query.SupportsTools {
+		return nil, nil, false
+	}
+	driver, ok := s.plugin.PluginFunctions.(dbtools.Driver)
 	return driver, engine.NewPluginConfig(s.engineCredentials(nil)), ok
 }
 

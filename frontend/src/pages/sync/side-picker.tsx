@@ -26,6 +26,8 @@ import { useConnectionDatabases } from './sync-api';
 /** Props for one side of the sync. */
 export type SidePickerProps = {
     side: 'source' | 'target';
+    /** Leaves out the database, to work with all of them. */
+    wholeServer: boolean;
     label: string;
     profiles: LocalLoginProfile[];
     labels: Map<string, string>;
@@ -34,7 +36,7 @@ export type SidePickerProps = {
 };
 
 /** Picks a connection of the session and one of its databases. */
-export const SidePicker: FC<SidePickerProps> = ({ side, label, profiles, labels, value, onChange }) => {
+export const SidePicker: FC<SidePickerProps> = ({ side, wholeServer, label, profiles, labels, value, onChange }) => {
     const { t } = useTranslation('pages/sync');
     const profile = profiles.find(candidate => candidate.Id === value.ConnectionId);
     const { databases, loading, error } = useConnectionDatabases(profile);
@@ -60,7 +62,7 @@ export const SidePicker: FC<SidePickerProps> = ({ side, label, profiles, labels,
                     buttonClassName={`w-full ${ph.mask}`}
                     buttonProps={{ 'data-testid': `sync-${side}-connection`, 'aria-label': t('connectionOf', { side: label }) }}
                 />
-                <SearchSelect
+                {!wholeServer && <SearchSelect
                     className="min-w-0 flex-1 basis-36"
                     options={databaseOptions}
                     value={value.Database}
@@ -69,7 +71,7 @@ export const SidePicker: FC<SidePickerProps> = ({ side, label, profiles, labels,
                     placeholder={loading ? t('loadingDatabases') : t('chooseDatabase')}
                     buttonClassName={`w-full ${ph.mask}`}
                     buttonProps={{ 'data-testid': `sync-${side}-database`, 'aria-label': t('databaseOf', { side: label }) }}
-                />
+                />}
             </div>
             {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </fieldset>

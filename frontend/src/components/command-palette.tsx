@@ -39,6 +39,7 @@ import {getKeyDisplay, isMacPlatform} from "@/utils/platform";
 import {matchesShortcut, resolveShortcut, SHORTCUTS} from "@/utils/shortcuts";
 import {useEffectiveIsMac} from "@/hooks/useEffectiveIsMac";
 import {useSourceContract} from "@/hooks/useSourceContract";
+import {tools} from "@/pages/tools/tools";
 import {InternalRoutes} from "@/config/routes";
 import {performLogout} from "@/config/logout-handler";
 import {WhoDBChatIcon} from './whodb-chat-icon';
@@ -80,6 +81,7 @@ const paletteCategories: PaletteCategory[] = ['all', 'tables', 'actions', 'navig
 
 const CommandPalette: FC<CommandPaletteProps> = ({open, onOpenChange}) => {
     const {t} = useTranslation('components/command-palette');
+    const {t: toolText} = useTranslation('pages/tools');
     const navigate = useNavigate();
     const currentType = useAppSelector(state => state.auth.current?.Type);
     const current = useAppSelector(state => state.auth.current);
@@ -91,7 +93,8 @@ const CommandPalette: FC<CommandPaletteProps> = ({open, onOpenChange}) => {
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState<PaletteCategory>('all');
     const [activeValue, setActiveValue] = useState('');
-    const { supportsChat, supportsGraph, supportsScratchpad, supportsSqlImport, item } = useSourceContract(currentType);
+    const { supportsChat, supportsGraph, supportsScratchpad, supportsSqlImport, supportsTools, item } = useSourceContract(currentType);
+    const showTools = supportsTools && Boolean(current?.Connected);
     const parentRef = useMemo(() => buildSourceParentRef(item, current, schema), [item, current, schema]);
     const {data: sourceObjects} = useQuery(GetStorageUnitsDocument, {
         variables: {parent: parentRef},
@@ -180,6 +183,20 @@ const CommandPalette: FC<CommandPaletteProps> = ({open, onOpenChange}) => {
                     handlePaletteOpenChange(false);
                 },
             });
+        }
+
+        if (showTools) {
+            for (const { id, path, Icon } of tools) {
+                navigationActions.push({
+                    id: `nav-tool-${id}`,
+                    label: toolText(`tool.${id}`),
+                    icon: <Icon className="size-4" />,
+                    onSelect: () => {
+                        void navigate(path);
+                        handlePaletteOpenChange(false);
+                    },
+                });
+            }
         }
 
         // Table/Data actions

@@ -264,7 +264,7 @@ func (m *Manager) Start(source, target Side, request Request) (*Job, error) {
 		return nil, errors.New("nothing is selected")
 	}
 	if request.Write != nil {
-		if err := request.Write.validate(); err != nil {
+		if err := request.Write.Validate(); err != nil {
 			return nil, err
 		}
 		if request.Write.Delete && !request.Confirmed {
@@ -290,7 +290,8 @@ func (m *Manager) Start(source, target Side, request Request) (*Job, error) {
 	return m.Job(id)
 }
 
-func (o *Options) validate() error {
+// Validate checks that the options write something.
+func (o *Options) Validate() error {
 	if !o.Insert && !o.Update && !o.Delete {
 		return errors.New("choose at least one kind of change to write")
 	}
@@ -306,7 +307,7 @@ func (m *Manager) Write(id string, source, target Side, options Options, confirm
 	if target.ReadOnly {
 		return nil, ErrReadOnlyTarget
 	}
-	if err := options.validate(); err != nil {
+	if err := options.Validate(); err != nil {
 		return nil, err
 	}
 	if options.Delete && confirmation != target.Database {
@@ -434,6 +435,21 @@ func (m *Manager) Stop(id string) error {
 	active.cancel()
 	<-active.done
 	return nil
+}
+
+// Wait returns a job once it is no longer running. Ending ctx stops the job.
+func (m *Manager) Wait(ctx context.Context, id string) (*Job, error) {
+	m.mu.Lock()
+	active := m.active[id]
+	m.mu.Unlock()
+	if active != nil {
+		select {
+		case <-active.done:
+		case <-ctx.Done():
+			return nil, errors.Join(ctx.Err(), m.Stop(id))
+		}
+	}
+	return m.Job(id)
 }
 
 // StopTarget stops the jobs writing through a connection.

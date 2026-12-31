@@ -54,7 +54,6 @@ import {
     IconInfo as InformationCircleIcon,
     IconLock as LockIcon,
     IconRename as RenameIcon,
-    IconSync as SyncIcon,
     IconUnlock as UnlockIcon,
     IconPlusCircle as PlusCircleIcon,
     IconApp as RectangleGroupIcon,
@@ -97,6 +96,7 @@ import {getProfileLabel, getProfileLabels} from "../../utils/profile-labels";
 import {useSourceContract} from "../../hooks/useSourceContract";
 import {useSourceTypeItems} from "../../hooks/useSourceCatalog";
 import {RenameProfileDialog} from "./rename-profile-dialog";
+import {ToolsNav} from "./tools-nav";
 import {PlatformExplainerDialog} from "./platform-explainer-dialog";
 import {Icons} from "../icons";
 import {Loading} from "../loading";
@@ -203,7 +203,7 @@ export const Sidebar: FC = () => {
         supportsScratchpad,
         supportsSchema,
         supportsReadOnlyLock,
-        supportsSync,
+        supportsTools,
         supportsDatabaseSwitching,
         usesDatabaseInsteadOfSchema,
     } = useSourceContract(current?.Type);
@@ -344,12 +344,11 @@ export const Sidebar: FC = () => {
                 path: InternalRoutes.RawExecute.path,
             });
         }
-        // Jobs and locks live in the browser session, which the desktop app does not have.
-        if (supportsSync && current.Connected) {
-            routes.push({ title: t('sync'), icon: <SyncIcon className="size-4" />, path: InternalRoutes.Sync.path });
-        }
         return routes;
-    }, [current, newUIEnabled, storageUnitLabel, supportsChat, supportsGraph, supportsScratchpad, supportsSync, t]);
+    }, [current, newUIEnabled, storageUnitLabel, supportsChat, supportsGraph, supportsScratchpad, t]);
+
+    // Tasks and locks live in the browser session, which the desktop app does not have.
+    const showTools = supportsTools && Boolean(current?.Connected);
 
     // Logout single profile — show dialog first, remove after switch
     const handleLogoutProfile = useCallback(() => {
@@ -716,6 +715,7 @@ export const Sidebar: FC = () => {
                                             tooltip={route.title}
                                         />
                                     ))}
+                                    {showTools && <ToolsNav open={open} pathname={pathname} />}
 
                                     <SidebarSeparator className={cn("my-4", { "mx-0": !open })} />
 
@@ -865,6 +865,7 @@ export const Sidebar: FC = () => {
                                         </SidebarMenuButton>
                                     </SidebarMenuItem>
                                 ))}
+                                {showTools && <ToolsNav open={open} pathname={pathname} />}
 
                                 <SidebarMenuItem className="grow" aria-hidden="true" />
                                 <SidebarSeparator className={cn("my-2", {

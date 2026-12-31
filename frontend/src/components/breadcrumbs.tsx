@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import type {FC} from "react";
+import {Fragment} from "react";
 import {useNavigate} from "react-router-dom";
 import type {IInternalRoute} from "../config/routes";
 import { InternalRoutes} from "../config/routes";
@@ -44,8 +45,9 @@ export const Breadcrumb: FC<IBreadcrumbProps> = ({ routes, active }) => {
           const isActive = active === route;
           const isLast = i === routes.length - 1;
           return (
-            <BreadcrumbItem key={route.name}>
+            <Fragment key={route.name}>
               {i > 0 && <BreadcrumbSeparator><WhoDBChatIcon name="chevron-right" className="w-4 h-4 mr-1" /></BreadcrumbSeparator>}
+              <BreadcrumbItem>
               {isLast || isActive ? (
                   <BreadcrumbPage className="flex items-center gap-xs">
                   {i === 0 && (
@@ -67,7 +69,8 @@ export const Breadcrumb: FC<IBreadcrumbProps> = ({ routes, active }) => {
                   </div>
                 </BreadcrumbLink>
               )}
-            </BreadcrumbItem>
+              </BreadcrumbItem>
+            </Fragment>
           );
         })}
       </BreadcrumbList>

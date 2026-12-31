@@ -367,6 +367,18 @@ type SortCondition struct {
 	Direction SortDirection `json:"Direction"`
 }
 
+type SourceBackup struct {
+	ID         string  `json:"Id"`
+	Label      string  `json:"Label"`
+	Database   string  `json:"Database"`
+	Bytes      float64 `json:"Bytes"`
+	Plain      bool    `json:"Plain"`
+	SchemaOnly bool    `json:"SchemaOnly"`
+	Uploaded   bool    `json:"Uploaded"`
+	Scheduled  bool    `json:"Scheduled"`
+	CreatedAt  string  `json:"CreatedAt"`
+}
+
 type SourceConnection struct {
 	ID            string `json:"Id"`
 	Name          string `json:"Name"`
@@ -417,6 +429,26 @@ type SourceContract struct {
 	ObjectTypes       []*SourceObjectType `json:"ObjectTypes"`
 }
 
+type SourceDatabase struct {
+	Name      string   `json:"Name"`
+	Owner     string   `json:"Owner"`
+	Bytes     *float64 `json:"Bytes,omitempty"`
+	Encoding  string   `json:"Encoding"`
+	Collate   string   `json:"Collate"`
+	Current   bool     `json:"Current"`
+	CanAccess bool     `json:"CanAccess"`
+}
+
+type SourceDatabaseHealth struct {
+	Bytes             float64                  `json:"Bytes"`
+	WraparoundPercent float64                  `json:"WraparoundPercent"`
+	StatsSince        *string                  `json:"StatsSince,omitempty"`
+	Tables            []*SourceTableHealth     `json:"Tables"`
+	Indexes           []*SourceIndexIssue      `json:"Indexes"`
+	ForeignKeys       []*SourceForeignKeyIssue `json:"ForeignKeys"`
+	Sequences         []*SourceSequenceIssue   `json:"Sequences"`
+}
+
 type SourceDiscoveryAdvancedDefault struct {
 	Key           string                              `json:"Key"`
 	Value         string                              `json:"Value"`
@@ -455,6 +487,25 @@ type SourceFieldConstraints struct {
 	Scale         *int                  `json:"Scale,omitempty"`
 }
 
+type SourceForeignKeyIssue struct {
+	Schema  string   `json:"Schema"`
+	Table   string   `json:"Table"`
+	Name    string   `json:"Name"`
+	Columns []string `json:"Columns"`
+	Fix     string   `json:"Fix"`
+}
+
+type SourceIndexIssue struct {
+	Schema     string               `json:"Schema"`
+	Table      string               `json:"Table"`
+	Name       string               `json:"Name"`
+	Bytes      float64              `json:"Bytes"`
+	Kind       SourceIndexIssueKind `json:"Kind"`
+	Twin       string               `json:"Twin"`
+	Definition string               `json:"Definition"`
+	Fix        string               `json:"Fix"`
+}
+
 type SourceLoginInput struct {
 	ID          *string        `json:"Id,omitempty"`
 	SourceType  string         `json:"SourceType"`
@@ -476,6 +527,20 @@ type SourceMetadataTraits struct {
 
 type SourceMockDataTraits struct {
 	SupportsRelationalDependencies bool `json:"SupportsRelationalDependencies"`
+}
+
+type SourceNameMatch struct {
+	Database string `json:"Database"`
+	Kind     string `json:"Kind"`
+	Schema   string `json:"Schema"`
+	Table    string `json:"Table"`
+	Name     string `json:"Name"`
+	Type     string `json:"Type"`
+}
+
+type SourceNameSearch struct {
+	Matches []*SourceNameMatch `json:"Matches"`
+	Errors  []string           `json:"Errors"`
 }
 
 type SourceObject struct {
@@ -553,13 +618,113 @@ type SourceQueryTraits struct {
 	SupportsSQLImport         bool                   `json:"SupportsSqlImport"`
 	SupportsReadOnlyExecution bool                   `json:"SupportsReadOnlyExecution"`
 	SupportsSync              bool                   `json:"SupportsSync"`
+	SupportsTools             bool                   `json:"SupportsTools"`
 	ExplainMode               SourceQueryExplainMode `json:"ExplainMode"`
 	SequentialPaginationOnly  bool                   `json:"SequentialPaginationOnly"`
+}
+
+type SourceRole struct {
+	Name            string   `json:"Name"`
+	Login           bool     `json:"Login"`
+	Superuser       bool     `json:"Superuser"`
+	CreateDatabase  bool     `json:"CreateDatabase"`
+	CreateRole      bool     `json:"CreateRole"`
+	Replication     bool     `json:"Replication"`
+	ConnectionLimit int      `json:"ConnectionLimit"`
+	ValidUntil      *string  `json:"ValidUntil,omitempty"`
+	MemberOf        []string `json:"MemberOf"`
+	OwnsDatabases   []string `json:"OwnsDatabases"`
+	Current         bool     `json:"Current"`
+}
+
+type SourceRoleChangeInput struct {
+	Action    SourceRoleAction   `json:"Action"`
+	Role      string             `json:"Role"`
+	Password  *string            `json:"Password,omitempty"`
+	Databases []string           `json:"Databases,omitempty"`
+	Access    *SourceAccessLevel `json:"Access,omitempty"`
+}
+
+type SourceRoleStatement struct {
+	Database string `json:"Database"`
+	SQL      string `json:"SQL"`
 }
 
 type SourceSSLMode struct {
 	Value   string   `json:"value"`
 	Aliases []string `json:"aliases"`
+}
+
+type SourceSchedule struct {
+	ID         string             `json:"Id"`
+	Name       string             `json:"Name"`
+	Kind       SourceTaskKind     `json:"Kind"`
+	Source     string             `json:"Source"`
+	Target     string             `json:"Target"`
+	Databases  []string           `json:"Databases"`
+	KeepLast   int                `json:"KeepLast"`
+	Unit       SourceScheduleUnit `json:"Unit"`
+	Every      int                `json:"Every"`
+	Clock      string             `json:"Clock"`
+	Weekday    int                `json:"Weekday"`
+	Zone       string             `json:"Zone"`
+	Enabled    bool               `json:"Enabled"`
+	NextRun    string             `json:"NextRun"`
+	LastRun    *string            `json:"LastRun,omitempty"`
+	LastTaskID string             `json:"LastTaskId"`
+	LastError  string             `json:"LastError"`
+}
+
+type SourceScheduleInput struct {
+	ID       *string            `json:"Id,omitempty"`
+	Name     string             `json:"Name"`
+	Task     *SourceTaskInput   `json:"Task"`
+	KeepLast *int               `json:"KeepLast,omitempty"`
+	Unit     SourceScheduleUnit `json:"Unit"`
+	Every    *int               `json:"Every,omitempty"`
+	Clock    *string            `json:"Clock,omitempty"`
+	Weekday  *int               `json:"Weekday,omitempty"`
+	Zone     *string            `json:"Zone,omitempty"`
+}
+
+type SourceScriptResult struct {
+	Command   string      `json:"Command"`
+	Columns   []string    `json:"Columns"`
+	Rows      [][]*string `json:"Rows"`
+	Truncated bool        `json:"Truncated"`
+}
+
+type SourceSequenceIssue struct {
+	Schema  string  `json:"Schema"`
+	Name    string  `json:"Name"`
+	Last    string  `json:"Last"`
+	Max     string  `json:"Max"`
+	Percent float64 `json:"Percent"`
+}
+
+type SourceServerActivity struct {
+	Version        string                 `json:"Version"`
+	StartedAt      string                 `json:"StartedAt"`
+	Connections    int                    `json:"Connections"`
+	MaxConnections int                    `json:"MaxConnections"`
+	CacheHitRatio  float64                `json:"CacheHitRatio"`
+	Limited        bool                   `json:"Limited"`
+	Sessions       []*SourceServerSession `json:"Sessions"`
+}
+
+type SourceServerSession struct {
+	Pid         int     `json:"Pid"`
+	StartedAt   string  `json:"StartedAt"`
+	User        string  `json:"User"`
+	Database    string  `json:"Database"`
+	Application string  `json:"Application"`
+	Client      string  `json:"Client"`
+	State       string  `json:"State"`
+	Wait        string  `json:"Wait"`
+	Query       string  `json:"Query"`
+	Seconds     float64 `json:"Seconds"`
+	BlockedBy   []int   `json:"BlockedBy"`
+	Own         bool    `json:"Own"`
 }
 
 type SourceSession struct {
@@ -574,6 +739,24 @@ type SourceSessionMetadata struct {
 	TypeDefinitions []*TypeDefinition `json:"TypeDefinitions"`
 	Operators       []string          `json:"Operators"`
 	AliasMap        []*Record         `json:"AliasMap"`
+}
+
+type SourceStatement struct {
+	Query         string  `json:"Query"`
+	User          string  `json:"User"`
+	Calls         float64 `json:"Calls"`
+	TotalMillis   float64 `json:"TotalMillis"`
+	MeanMillis    float64 `json:"MeanMillis"`
+	MaxMillis     float64 `json:"MaxMillis"`
+	Rows          float64 `json:"Rows"`
+	Share         float64 `json:"Share"`
+	CacheHitRatio float64 `json:"CacheHitRatio"`
+}
+
+type SourceStatementStats struct {
+	Installed  bool               `json:"Installed"`
+	Loaded     bool               `json:"Loaded"`
+	Statements []*SourceStatement `json:"Statements"`
 }
 
 type SourceSyncColumn struct {
@@ -759,6 +942,89 @@ type SourceSyncTableProgress struct {
 	Skipped  int               `json:"Skipped"`
 }
 
+type SourceTableHealth struct {
+	Schema      string  `json:"Schema"`
+	Name        string  `json:"Name"`
+	Rows        float64 `json:"Rows"`
+	Bytes       float64 `json:"Bytes"`
+	IndexBytes  float64 `json:"IndexBytes"`
+	DeadRows    float64 `json:"DeadRows"`
+	LastVacuum  *string `json:"LastVacuum,omitempty"`
+	LastAnalyze *string `json:"LastAnalyze,omitempty"`
+	NeedsVacuum bool    `json:"NeedsVacuum"`
+}
+
+type SourceTask struct {
+	ID        string            `json:"Id"`
+	Kind      SourceTaskKind    `json:"Kind"`
+	Status    SourceTaskStatus  `json:"Status"`
+	Error     string            `json:"Error"`
+	Source    string            `json:"Source"`
+	Target    string            `json:"Target"`
+	Detail    string            `json:"Detail"`
+	Scheduled bool              `json:"Scheduled"`
+	Steps     []*SourceTaskStep `json:"Steps"`
+	CreatedAt string            `json:"CreatedAt"`
+	UpdatedAt string            `json:"UpdatedAt"`
+}
+
+type SourceTaskCounts struct {
+	Structure int     `json:"Structure"`
+	ToInsert  float64 `json:"ToInsert"`
+	ToUpdate  float64 `json:"ToUpdate"`
+	Extra     float64 `json:"Extra"`
+	Inserted  float64 `json:"Inserted"`
+	Updated   float64 `json:"Updated"`
+	Deleted   float64 `json:"Deleted"`
+}
+
+type SourceTaskInput struct {
+	Kind               SourceTaskKind           `json:"Kind"`
+	Items              []*SourceTaskItemInput   `json:"Items"`
+	All                *bool                    `json:"All,omitempty"`
+	ConnectionID       *string                  `json:"ConnectionId,omitempty"`
+	TargetConnectionID *string                  `json:"TargetConnectionId,omitempty"`
+	SchemaOnly         *bool                    `json:"SchemaOnly,omitempty"`
+	Plain              *bool                    `json:"Plain,omitempty"`
+	KeepOwners         *bool                    `json:"KeepOwners,omitempty"`
+	BackupID           *string                  `json:"BackupId,omitempty"`
+	Structure          *bool                    `json:"Structure,omitempty"`
+	Data               *SourceSyncOptionsInput  `json:"Data,omitempty"`
+	Script             *string                  `json:"Script,omitempty"`
+	Mode               *SourceScriptMode        `json:"Mode,omitempty"`
+	StopOnError        *bool                    `json:"StopOnError,omitempty"`
+	Term               *string                  `json:"Term,omitempty"`
+	Exact              *bool                    `json:"Exact,omitempty"`
+	Action             *SourceMaintenanceAction `json:"Action,omitempty"`
+	Schema             *string                  `json:"Schema,omitempty"`
+	Table              *string                  `json:"Table,omitempty"`
+	Confirmation       *string                  `json:"Confirmation,omitempty"`
+}
+
+type SourceTaskItemInput struct {
+	ConnectionID string  `json:"ConnectionId"`
+	Database     string  `json:"Database"`
+	Target       *string `json:"Target,omitempty"`
+	Create       *bool   `json:"Create,omitempty"`
+}
+
+type SourceTaskStep struct {
+	Label     string                `json:"Label"`
+	Database  string                `json:"Database"`
+	Target    string                `json:"Target"`
+	Create    bool                  `json:"Create"`
+	State     SourceTaskStepState   `json:"State"`
+	Code      string                `json:"Code"`
+	Error     string                `json:"Error"`
+	Notes     []string              `json:"Notes"`
+	Bytes     float64               `json:"Bytes"`
+	BackupID  string                `json:"BackupId"`
+	SyncJobID string                `json:"SyncJobId"`
+	Counts    *SourceTaskCounts     `json:"Counts,omitempty"`
+	Results   []*SourceScriptResult `json:"Results"`
+	Search    *SourceValueSearch    `json:"Search,omitempty"`
+}
+
 type SourceTraits struct {
 	Connection   *SourceConnectionTraits   `json:"Connection"`
 	Presentation *SourcePresentationTraits `json:"Presentation"`
@@ -778,6 +1044,19 @@ type SourceType struct {
 	DiscoveryPrefill *SourceDiscoveryPrefill  `json:"DiscoveryPrefill"`
 	IsAWSManaged     bool                     `json:"IsAWSManaged"`
 	SSLModes         []*SourceSSLMode         `json:"SSLModes"`
+}
+
+type SourceValueMatch struct {
+	Schema string   `json:"Schema"`
+	Table  string   `json:"Table"`
+	Column string   `json:"Column"`
+	Rows   []string `json:"Rows"`
+}
+
+type SourceValueSearch struct {
+	Tables  int                 `json:"Tables"`
+	Matches []*SourceValueMatch `json:"Matches"`
+	Skipped []string            `json:"Skipped"`
 }
 
 type StatusResponse struct {
@@ -1228,6 +1507,61 @@ func (e SortDirection) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+type SourceAccessLevel string
+
+const (
+	SourceAccessLevelRead  SourceAccessLevel = "READ"
+	SourceAccessLevelWrite SourceAccessLevel = "WRITE"
+)
+
+var AllSourceAccessLevel = []SourceAccessLevel{
+	SourceAccessLevelRead,
+	SourceAccessLevelWrite,
+}
+
+func (e SourceAccessLevel) IsValid() bool {
+	switch e {
+	case SourceAccessLevelRead, SourceAccessLevelWrite:
+		return true
+	}
+	return false
+}
+
+func (e SourceAccessLevel) String() string {
+	return string(e)
+}
+
+func (e *SourceAccessLevel) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceAccessLevel(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceAccessLevel", str)
+	}
+	return nil
+}
+
+func (e SourceAccessLevel) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceAccessLevel) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceAccessLevel) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 type SourceAction string
 
 const (
@@ -1653,6 +1987,120 @@ func (e SourceHostInputURLParser) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+type SourceIndexIssueKind string
+
+const (
+	SourceIndexIssueKindUnused    SourceIndexIssueKind = "UNUSED"
+	SourceIndexIssueKindDuplicate SourceIndexIssueKind = "DUPLICATE"
+	SourceIndexIssueKindInvalid   SourceIndexIssueKind = "INVALID"
+)
+
+var AllSourceIndexIssueKind = []SourceIndexIssueKind{
+	SourceIndexIssueKindUnused,
+	SourceIndexIssueKindDuplicate,
+	SourceIndexIssueKindInvalid,
+}
+
+func (e SourceIndexIssueKind) IsValid() bool {
+	switch e {
+	case SourceIndexIssueKindUnused, SourceIndexIssueKindDuplicate, SourceIndexIssueKindInvalid:
+		return true
+	}
+	return false
+}
+
+func (e SourceIndexIssueKind) String() string {
+	return string(e)
+}
+
+func (e *SourceIndexIssueKind) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceIndexIssueKind(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceIndexIssueKind", str)
+	}
+	return nil
+}
+
+func (e SourceIndexIssueKind) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceIndexIssueKind) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceIndexIssueKind) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SourceMaintenanceAction string
+
+const (
+	SourceMaintenanceActionVacuum  SourceMaintenanceAction = "VACUUM"
+	SourceMaintenanceActionAnalyze SourceMaintenanceAction = "ANALYZE"
+	SourceMaintenanceActionReindex SourceMaintenanceAction = "REINDEX"
+)
+
+var AllSourceMaintenanceAction = []SourceMaintenanceAction{
+	SourceMaintenanceActionVacuum,
+	SourceMaintenanceActionAnalyze,
+	SourceMaintenanceActionReindex,
+}
+
+func (e SourceMaintenanceAction) IsValid() bool {
+	switch e {
+	case SourceMaintenanceActionVacuum, SourceMaintenanceActionAnalyze, SourceMaintenanceActionReindex:
+		return true
+	}
+	return false
+}
+
+func (e SourceMaintenanceAction) String() string {
+	return string(e)
+}
+
+func (e *SourceMaintenanceAction) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceMaintenanceAction(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceMaintenanceAction", str)
+	}
+	return nil
+}
+
+func (e SourceMaintenanceAction) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceMaintenanceAction) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceMaintenanceAction) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 type SourceMetadataFidelity string
 
 const (
@@ -1972,6 +2420,124 @@ func (e SourceQueryExplainMode) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+type SourceRoleAction string
+
+const (
+	SourceRoleActionCreate   SourceRoleAction = "CREATE"
+	SourceRoleActionPassword SourceRoleAction = "PASSWORD"
+	SourceRoleActionGrant    SourceRoleAction = "GRANT"
+	SourceRoleActionRevoke   SourceRoleAction = "REVOKE"
+	SourceRoleActionDrop     SourceRoleAction = "DROP"
+)
+
+var AllSourceRoleAction = []SourceRoleAction{
+	SourceRoleActionCreate,
+	SourceRoleActionPassword,
+	SourceRoleActionGrant,
+	SourceRoleActionRevoke,
+	SourceRoleActionDrop,
+}
+
+func (e SourceRoleAction) IsValid() bool {
+	switch e {
+	case SourceRoleActionCreate, SourceRoleActionPassword, SourceRoleActionGrant, SourceRoleActionRevoke, SourceRoleActionDrop:
+		return true
+	}
+	return false
+}
+
+func (e SourceRoleAction) String() string {
+	return string(e)
+}
+
+func (e *SourceRoleAction) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceRoleAction(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceRoleAction", str)
+	}
+	return nil
+}
+
+func (e SourceRoleAction) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceRoleAction) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceRoleAction) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SourceScheduleUnit string
+
+const (
+	SourceScheduleUnitHours SourceScheduleUnit = "HOURS"
+	SourceScheduleUnitDay   SourceScheduleUnit = "DAY"
+	SourceScheduleUnitWeek  SourceScheduleUnit = "WEEK"
+)
+
+var AllSourceScheduleUnit = []SourceScheduleUnit{
+	SourceScheduleUnitHours,
+	SourceScheduleUnitDay,
+	SourceScheduleUnitWeek,
+}
+
+func (e SourceScheduleUnit) IsValid() bool {
+	switch e {
+	case SourceScheduleUnitHours, SourceScheduleUnitDay, SourceScheduleUnitWeek:
+		return true
+	}
+	return false
+}
+
+func (e SourceScheduleUnit) String() string {
+	return string(e)
+}
+
+func (e *SourceScheduleUnit) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceScheduleUnit(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceScheduleUnit", str)
+	}
+	return nil
+}
+
+func (e SourceScheduleUnit) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceScheduleUnit) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceScheduleUnit) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 type SourceSchemaFidelity string
 
 const (
@@ -2022,6 +2588,120 @@ func (e *SourceSchemaFidelity) UnmarshalJSON(b []byte) error {
 }
 
 func (e SourceSchemaFidelity) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SourceScriptMode string
+
+const (
+	SourceScriptModeDryRun      SourceScriptMode = "DRY_RUN"
+	SourceScriptModeTransaction SourceScriptMode = "TRANSACTION"
+	SourceScriptModeSeparate    SourceScriptMode = "SEPARATE"
+)
+
+var AllSourceScriptMode = []SourceScriptMode{
+	SourceScriptModeDryRun,
+	SourceScriptModeTransaction,
+	SourceScriptModeSeparate,
+}
+
+func (e SourceScriptMode) IsValid() bool {
+	switch e {
+	case SourceScriptModeDryRun, SourceScriptModeTransaction, SourceScriptModeSeparate:
+		return true
+	}
+	return false
+}
+
+func (e SourceScriptMode) String() string {
+	return string(e)
+}
+
+func (e *SourceScriptMode) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceScriptMode(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceScriptMode", str)
+	}
+	return nil
+}
+
+func (e SourceScriptMode) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceScriptMode) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceScriptMode) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SourceStatementOrder string
+
+const (
+	SourceStatementOrderTotalTime SourceStatementOrder = "TOTAL_TIME"
+	SourceStatementOrderMeanTime  SourceStatementOrder = "MEAN_TIME"
+	SourceStatementOrderCalls     SourceStatementOrder = "CALLS"
+)
+
+var AllSourceStatementOrder = []SourceStatementOrder{
+	SourceStatementOrderTotalTime,
+	SourceStatementOrderMeanTime,
+	SourceStatementOrderCalls,
+}
+
+func (e SourceStatementOrder) IsValid() bool {
+	switch e {
+	case SourceStatementOrderTotalTime, SourceStatementOrderMeanTime, SourceStatementOrderCalls:
+		return true
+	}
+	return false
+}
+
+func (e SourceStatementOrder) String() string {
+	return string(e)
+}
+
+func (e *SourceStatementOrder) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceStatementOrder(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceStatementOrder", str)
+	}
+	return nil
+}
+
+func (e SourceStatementOrder) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceStatementOrder) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceStatementOrder) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil
@@ -2378,6 +3058,195 @@ func (e *SourceSyncTriggerPolicy) UnmarshalJSON(b []byte) error {
 }
 
 func (e SourceSyncTriggerPolicy) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SourceTaskKind string
+
+const (
+	SourceTaskKindBackup   SourceTaskKind = "BACKUP"
+	SourceTaskKindRestore  SourceTaskKind = "RESTORE"
+	SourceTaskKindClone    SourceTaskKind = "CLONE"
+	SourceTaskKindSync     SourceTaskKind = "SYNC"
+	SourceTaskKindScript   SourceTaskKind = "SCRIPT"
+	SourceTaskKindSearch   SourceTaskKind = "SEARCH"
+	SourceTaskKindMaintain SourceTaskKind = "MAINTAIN"
+)
+
+var AllSourceTaskKind = []SourceTaskKind{
+	SourceTaskKindBackup,
+	SourceTaskKindRestore,
+	SourceTaskKindClone,
+	SourceTaskKindSync,
+	SourceTaskKindScript,
+	SourceTaskKindSearch,
+	SourceTaskKindMaintain,
+}
+
+func (e SourceTaskKind) IsValid() bool {
+	switch e {
+	case SourceTaskKindBackup, SourceTaskKindRestore, SourceTaskKindClone, SourceTaskKindSync, SourceTaskKindScript, SourceTaskKindSearch, SourceTaskKindMaintain:
+		return true
+	}
+	return false
+}
+
+func (e SourceTaskKind) String() string {
+	return string(e)
+}
+
+func (e *SourceTaskKind) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceTaskKind(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceTaskKind", str)
+	}
+	return nil
+}
+
+func (e SourceTaskKind) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceTaskKind) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceTaskKind) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SourceTaskStatus string
+
+const (
+	SourceTaskStatusRunning SourceTaskStatus = "RUNNING"
+	SourceTaskStatusStopped SourceTaskStatus = "STOPPED"
+	SourceTaskStatusFailed  SourceTaskStatus = "FAILED"
+	SourceTaskStatusDone    SourceTaskStatus = "DONE"
+)
+
+var AllSourceTaskStatus = []SourceTaskStatus{
+	SourceTaskStatusRunning,
+	SourceTaskStatusStopped,
+	SourceTaskStatusFailed,
+	SourceTaskStatusDone,
+}
+
+func (e SourceTaskStatus) IsValid() bool {
+	switch e {
+	case SourceTaskStatusRunning, SourceTaskStatusStopped, SourceTaskStatusFailed, SourceTaskStatusDone:
+		return true
+	}
+	return false
+}
+
+func (e SourceTaskStatus) String() string {
+	return string(e)
+}
+
+func (e *SourceTaskStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceTaskStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceTaskStatus", str)
+	}
+	return nil
+}
+
+func (e SourceTaskStatus) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceTaskStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceTaskStatus) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SourceTaskStepState string
+
+const (
+	SourceTaskStepStatePending SourceTaskStepState = "PENDING"
+	SourceTaskStepStateRunning SourceTaskStepState = "RUNNING"
+	SourceTaskStepStateDone    SourceTaskStepState = "DONE"
+	SourceTaskStepStateWarning SourceTaskStepState = "WARNING"
+	SourceTaskStepStateSkipped SourceTaskStepState = "SKIPPED"
+	SourceTaskStepStateFailed  SourceTaskStepState = "FAILED"
+	SourceTaskStepStateStopped SourceTaskStepState = "STOPPED"
+)
+
+var AllSourceTaskStepState = []SourceTaskStepState{
+	SourceTaskStepStatePending,
+	SourceTaskStepStateRunning,
+	SourceTaskStepStateDone,
+	SourceTaskStepStateWarning,
+	SourceTaskStepStateSkipped,
+	SourceTaskStepStateFailed,
+	SourceTaskStepStateStopped,
+}
+
+func (e SourceTaskStepState) IsValid() bool {
+	switch e {
+	case SourceTaskStepStatePending, SourceTaskStepStateRunning, SourceTaskStepStateDone, SourceTaskStepStateWarning, SourceTaskStepStateSkipped, SourceTaskStepStateFailed, SourceTaskStepStateStopped:
+		return true
+	}
+	return false
+}
+
+func (e SourceTaskStepState) String() string {
+	return string(e)
+}
+
+func (e *SourceTaskStepState) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SourceTaskStepState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SourceTaskStepState", str)
+	}
+	return nil
+}
+
+func (e SourceTaskStepState) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SourceTaskStepState) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SourceTaskStepState) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

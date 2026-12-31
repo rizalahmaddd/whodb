@@ -32,10 +32,8 @@ import (
 	"github.com/clidey/whodb/core/src/auth"
 	"github.com/clidey/whodb/core/src/dbsync"
 	"github.com/clidey/whodb/core/src/dbsync/jobs"
-	"github.com/clidey/whodb/core/src/engine"
+	"github.com/clidey/whodb/core/src/dbtools/tasks"
 	"github.com/clidey/whodb/core/src/plugins"
-	"github.com/clidey/whodb/core/src/source"
-	"github.com/clidey/whodb/core/src/sourcecatalog"
 )
 
 const (
@@ -47,10 +45,6 @@ const (
 )
 
 var errSyncNeedsSession = errors.New("sync needs a browser session with both connections")
-
-type syncDriverSource interface {
-	SyncDriver() (dbsync.Driver, *engine.PluginConfig, bool)
-}
 
 func syncManager() (*jobs.Manager, error) {
 	dataDir, key, ok := auth.SessionStoreLocation()
@@ -64,8 +58,19 @@ func setSourceConnectionReadOnly(ctx context.Context, id string, readOnly bool) 
 	if err := auth.SetConnectionReadOnly(ctx, id, readOnly); err != nil {
 		return nil, err
 	}
-	if manager, err := syncManager(); err == nil && readOnly {
-		manager.StopTarget(id)
+	if readOnly {
+		if manager, err := syncManager(); err == nil {
+			manager.StopTarget(id)
+		}
+		if manager, err := tasks.Shared(); err == nil {
+			connection, err := auth.FindConnection(ctx, id, "")
+			if err == nil {
+				err = manager.StopWrites(auth.ConnectionAccess(connection.Credentials))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	return &model.StatusResponse{Status: true}, nil
 }
@@ -82,27 +87,14 @@ func connectionLabel(connection *auth.SessionConnection) string {
 }
 
 func openSyncSide(ctx context.Context, connection *auth.SessionConnection) (jobs.Side, string, error) {
-	credentials := connection.Credentials
-	spec, ok := sourcecatalog.Find(credentials.SourceType)
-	if !ok {
-		return jobs.Side{}, "", errors.New("unsupported source type")
-	}
-	session, err := source.Open(ctx, spec, credentials)
+	opened, err := tasks.Open(ctx, loginOf(connection), "")
 	if err != nil {
 		return jobs.Side{}, "", err
 	}
-	provider, ok := session.(syncDriverSource)
-	if !ok {
-		return jobs.Side{}, "", errors.New("sync is not supported for " + spec.Label)
+	if opened.Side.Driver == nil {
+		return jobs.Side{}, "", errors.New("sync is not supported for " + opened.Spec.Label)
 	}
-	driver, config, ok := provider.SyncDriver()
-	if !ok {
-		return jobs.Side{}, "", errors.New("sync is not supported for " + spec.Label)
-	}
-	return jobs.Side{
-		Access: auth.ConnectionAccess(credentials), ConnectionID: connection.ID, Label: connectionLabel(connection),
-		Database: config.Credentials.Database, ReadOnly: credentials.ReadOnly, Driver: driver, Config: config,
-	}, spec.Connector, nil
+	return opened.Side, opened.Spec.Connector, nil
 }
 
 func syncSide(ctx context.Context, input model.SourceSyncSideInput) (jobs.Side, string, error) {

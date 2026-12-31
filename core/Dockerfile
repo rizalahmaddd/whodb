@@ -146,7 +146,8 @@ RUN BAML_VERSION=$(grep 'github.com/boundaryml/baml ' go.mod | awk '{print $2}' 
     echo "Downloaded BAML musl library for ${BAML_ARCH}"
 
 FROM alpine:3.25 AS runtime
-RUN apk add --no-cache ca-certificates libgcc libstdc++
+# pg_dump has to be at least as new as the servers it reads.
+RUN apk add --no-cache ca-certificates libgcc libstdc++ postgresql19-client
 WORKDIR /app
 COPY --from=backend-stage /core /core
 COPY --from=backend-stage /runtime-libs/ /usr/local/lib/

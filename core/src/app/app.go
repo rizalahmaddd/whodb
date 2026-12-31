@@ -38,6 +38,7 @@ import (
 	"github.com/clidey/whodb/core/src/auditlog"
 	"github.com/clidey/whodb/core/src/auth"
 	"github.com/clidey/whodb/core/src/dbsync/jobs"
+	"github.com/clidey/whodb/core/src/dbtools/tasks"
 	"github.com/clidey/whodb/core/src/engine"
 	"github.com/clidey/whodb/core/src/env"
 	"github.com/clidey/whodb/core/src/log"
@@ -215,6 +216,12 @@ func Run(config AppConfig, staticFiles embed.FS) {
 	// function for graceful shutdown. This is idempotent — InitializeRouter also
 	// calls it — and is a no-op in desktop/CLI mode.
 	stopSessionCleanup := auth.EnsureSessionStore()
+	if auth.SessionStoreEnabled() {
+		// Schedules have to run before anyone opens the tools.
+		if _, err := tasks.Shared(); err != nil {
+			log.WithError(err).Error("Failed to open the tools store; schedules will not run")
+		}
+	}
 
 	r := router.InitializeRouter(config.Schema, config.GraphQLAuthorization, config.HTTPHandlers, config.Middlewares, config.PublicPaths, staticFiles)
 
@@ -255,6 +262,7 @@ func Run(config AppConfig, staticFiles embed.FS) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
+	tasks.CloseShared()
 	jobs.CloseShared()
 	for _, hook := range config.OnShutdown {
 		hook(ctx)

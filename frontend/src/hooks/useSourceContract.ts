@@ -61,6 +61,8 @@ export interface SourceContractState extends SourceContractFlags {
     supportsReadOnlyLock: boolean;
     /** Whether the source can be compared and synced with another database. */
     supportsSync: boolean;
+    /** Whether the server tools, such as backups, work with the source. */
+    supportsTools: boolean;
     /** Whether row pagination is restricted to sequential Next/Prev navigation. */
     sequentialPaginationOnly: boolean;
     /** Source-owned explain mode for CLI/UI query planning. */
@@ -114,6 +116,7 @@ export function useSourceContract(sourceType: string | undefined): SourceContrac
             supportsAnalyze: traits?.query.supportsAnalyze ?? false,
             supportsReadOnlyLock: traits?.query.supportsReadOnlyExecution ?? false,
             supportsSync: traits?.query.supportsSync ?? false,
+            supportsTools: traits?.query.supportsTools ?? false,
             explainMode: traits?.query.explainMode ?? SourceQueryExplainMode.None,
             supportsMockDataRelations: traits?.mockData.supportsRelationalDependencies ?? true,
             columnMetadataFidelity: traits?.metadata.columns ?? SourceMetadataFidelity.Unknown,
